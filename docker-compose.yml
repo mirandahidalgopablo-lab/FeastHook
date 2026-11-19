@@ -1,0 +1,22 @@
+# Base de datos de FeastHook: MySQL 8 en un contenedor.
+# Las contraseñas se leen del fichero .env (cópialo de .env.example).
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: feasthook-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en el fichero .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-feasthook}
+      MYSQL_USER: ${MYSQL_USER:-feasthook}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD en el fichero .env}
+    ports:
+      # 3307 en el equipo para no chocar con un MySQL instalado en local
+      - "3307:3306"
+    volumes:
+      - feasthook-datos:/var/lib/mysql
+      # Los .sql de ./db solo se ejecutan la primera vez, con el volumen vacío
+      - ./db:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  feasthook-datos:

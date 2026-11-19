@@ -1,0 +1,13 @@
+/* Tema oscuro de FeastHook. Se cambian los colores base de Modena
+   y el resto de controles los calculan a partir de estos. */
+.root {
+    -fx-base: #23232b;
+    -fx-background: #15151a;
+    -fx-control-inner-background: #1d1d24;
+    -fx-accent: #e0457b;
+    -fx-focus-color: #e0457b;
+    -fx-faint-focus-color: #e0457b22;
+    -fx-background-color: -fx-background;
+    -fx-font-family: "Segoe UI", "Roboto", sans-serif;
+    -fx-font-size: 14px;
+}

@@ -157,7 +157,7 @@ CREATE TABLE estado_franja (
     simulacion_clave BIGINT       GENERATED ALWAYS AS (IFNULL(simulacion_id, 0)) STORED,
     PRIMARY KEY (id),
     CONSTRAINT fk_estado_franja_local FOREIGN KEY (local_id) REFERENCES local(id) ON DELETE CASCADE,
-    CONSTRAINT fk_estado_franja_sim FOREIGN KEY (simulacion_id) REFERENCES simulacion(id) ON DELETE CASCADE,
+    CONSTRAINT fk_estado_franja_sim FOREIGN KEY (simulacion_id) REFERENCES simulacion(id),
     CONSTRAINT uq_estado_franja UNIQUE (local_id, franja_inicio, simulacion_clave)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

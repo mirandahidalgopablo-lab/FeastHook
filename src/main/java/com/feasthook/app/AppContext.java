@@ -1,0 +1,168 @@
+package com.feasthook.app;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.persistencia.AlertaRepository;
+import com.feasthook.persistencia.CambioReputacionRepository;
+import com.feasthook.persistencia.EstadoFranjaRepository;
+import com.feasthook.persistencia.EventoRepository;
+import com.feasthook.persistencia.FavoritoRepository;
+import com.feasthook.persistencia.HorarioRepository;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.NotificacionRepository;
+import com.feasthook.persistencia.ReporteRepository;
+import com.feasthook.persistencia.SimulacionRepository;
+import com.feasthook.persistencia.TramoPrecioRepository;
+import com.feasthook.persistencia.UsuarioRepository;
+import com.feasthook.persistencia.VotoRepository;
+import com.feasthook.persistencia.jdbc.DataSourceProvider;
+import com.feasthook.persistencia.jdbc.JdbcAlertaRepository;
+import com.feasthook.persistencia.jdbc.JdbcCambioReputacionRepository;
+import com.feasthook.persistencia.jdbc.JdbcEstadoFranjaRepository;
+import com.feasthook.persistencia.jdbc.JdbcEventoRepository;
+import com.feasthook.persistencia.jdbc.JdbcFavoritoRepository;
+import com.feasthook.persistencia.jdbc.JdbcHorarioRepository;
+import com.feasthook.persistencia.jdbc.JdbcLocalRepository;
+import com.feasthook.persistencia.jdbc.JdbcNotificacionRepository;
+import com.feasthook.persistencia.jdbc.JdbcReporteRepository;
+import com.feasthook.persistencia.jdbc.JdbcSimulacionRepository;
+import com.feasthook.persistencia.jdbc.JdbcTramoPrecioRepository;
+import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
+import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
+import com.feasthook.persistencia.jdbc.TransactionManager;
+
+import java.time.Clock;
+
+/**
+ * Contenedor manual de dependencias de la aplicación.
+ * Construye la configuración, el pool de conexiones, el gestor de transacciones
+ * y todos los repositorios JDBC.
+ */
+public class AppContext {
+
+    private final Configuracion configuracion;
+    private final Clock reloj;
+    private final DataSourceProvider dataSourceProvider;
+    private final TransactionManager transactionManager;
+
+    private final UsuarioRepository usuarioRepository;
+    private final LocalRepository localRepository;
+    private final HorarioRepository horarioRepository;
+    private final TramoPrecioRepository tramoPrecioRepository;
+    private final EventoRepository eventoRepository;
+    private final ReporteRepository reporteRepository;
+    private final VotoRepository votoRepository;
+    private final CambioReputacionRepository cambioReputacionRepository;
+    private final FavoritoRepository favoritoRepository;
+    private final AlertaRepository alertaRepository;
+    private final NotificacionRepository notificacionRepository;
+    private final EstadoFranjaRepository estadoFranjaRepository;
+    private final SimulacionRepository simulacionRepository;
+
+    public AppContext() {
+        this.configuracion = new Configuracion();
+        validarParametros(configuracion);
+        this.reloj = Clock.systemDefaultZone();
+        this.dataSourceProvider = new DataSourceProvider(configuracion);
+        this.transactionManager = new TransactionManager(dataSourceProvider.getDataSource());
+
+        this.usuarioRepository = new JdbcUsuarioRepository(transactionManager);
+        this.localRepository = new JdbcLocalRepository(transactionManager);
+        this.horarioRepository = new JdbcHorarioRepository(transactionManager);
+        this.tramoPrecioRepository = new JdbcTramoPrecioRepository(transactionManager);
+        this.eventoRepository = new JdbcEventoRepository(transactionManager);
+        this.reporteRepository = new JdbcReporteRepository(transactionManager);
+        this.votoRepository = new JdbcVotoRepository(transactionManager);
+        this.cambioReputacionRepository = new JdbcCambioReputacionRepository(transactionManager);
+        this.favoritoRepository = new JdbcFavoritoRepository(transactionManager);
+        this.alertaRepository = new JdbcAlertaRepository(transactionManager);
+        this.notificacionRepository = new JdbcNotificacionRepository(transactionManager);
+        this.estadoFranjaRepository = new JdbcEstadoFranjaRepository(transactionManager);
+        this.simulacionRepository = new JdbcSimulacionRepository(transactionManager);
+    }
+
+    private void validarParametros(Configuracion cfg) {
+        if (cfg.entero("geocerca.radio") <= 0) {
+            throw new IllegalStateException("geocerca.radio debe ser mayor que 0");
+        }
+        if (cfg.entero("consenso.vidaMediaMin") <= 0) {
+            throw new IllegalStateException("consenso.vidaMediaMin debe ser mayor que 0");
+        }
+        if (cfg.entero("consenso.tMaxMin") <= 0) {
+            throw new IllegalStateException("consenso.tMaxMin debe ser mayor que 0");
+        }
+        if (cfg.decimal("consenso.k") <= 0) {
+            throw new IllegalStateException("consenso.k debe ser mayor que 0");
+        }
+        if (cfg.decimal("consenso.sMin") <= 0) {
+            throw new IllegalStateException("consenso.sMin debe ser mayor que 0");
+        }
+    }
+
+    public void cerrar() {
+        dataSourceProvider.cerrar();
+    }
+
+    public Configuracion getConfiguracion() {
+        return configuracion;
+    }
+
+    public Clock getReloj() {
+        return reloj;
+    }
+
+    public TransactionManager getTransactionManager() {
+        return transactionManager;
+    }
+
+    public UsuarioRepository getUsuarioRepository() {
+        return usuarioRepository;
+    }
+
+    public LocalRepository getLocalRepository() {
+        return localRepository;
+    }
+
+    public HorarioRepository getHorarioRepository() {
+        return horarioRepository;
+    }
+
+    public TramoPrecioRepository getTramoPrecioRepository() {
+        return tramoPrecioRepository;
+    }
+
+    public EventoRepository getEventoRepository() {
+        return eventoRepository;
+    }
+
+    public ReporteRepository getReporteRepository() {
+        return reporteRepository;
+    }
+
+    public VotoRepository getVotoRepository() {
+        return votoRepository;
+    }
+
+    public CambioReputacionRepository getCambioReputacionRepository() {
+        return cambioReputacionRepository;
+    }
+
+    public FavoritoRepository getFavoritoRepository() {
+        return favoritoRepository;
+    }
+
+    public AlertaRepository getAlertaRepository() {
+        return alertaRepository;
+    }
+
+    public NotificacionRepository getNotificacionRepository() {
+        return notificacionRepository;
+    }
+
+    public EstadoFranjaRepository getEstadoFranjaRepository() {
+        return estadoFranjaRepository;
+    }
+
+    public SimulacionRepository getSimulacionRepository() {
+        return simulacionRepository;
+    }
+}

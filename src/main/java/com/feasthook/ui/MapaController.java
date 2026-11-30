@@ -5,13 +5,17 @@ import com.feasthook.modelo.Local;
 import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.Usuario;
 import com.google.gson.Gson;
+import javafx.application.Platform;
 import javafx.concurrent.Worker;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
+import netscape.javascript.JSObject;
 
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -34,6 +38,8 @@ public class MapaController implements Navegador.ControladorVista {
     private AppContext contexto;
     private Navegador navegador;
     private WebEngine motorWeb;
+    // Referencia fuerte al puente para que el recolector de basura no lo elimine
+    private PuenteJs puenteJs;
 
     @Override
     public void inicializar(AppContext contexto, Navegador navegador) {
@@ -61,8 +67,11 @@ public class MapaController implements Navegador.ControladorVista {
 
     private void inicializarMapa() {
         motorWeb = webViewMapa.getEngine();
+        puenteJs = new PuenteJs();
         motorWeb.getLoadWorker().stateProperty().addListener((obs, anterior, estado) -> {
             if (estado == Worker.State.SUCCEEDED) {
+                JSObject ventanaJs = (JSObject) motorWeb.executeScript("window");
+                ventanaJs.setMember("java", puenteJs);
                 pintarLocales(contexto.getLocalService().listarActivos());
             }
         });
@@ -70,6 +79,30 @@ public class MapaController implements Navegador.ControladorVista {
                 getClass().getResource("/mapa/mapa.html"),
                 "No se encuentra /mapa/mapa.html").toExternalForm();
         motorWeb.load(urlMapa);
+    }
+
+    protected void abrirFichaLocal(long localId) {
+        contexto.getLocalService().buscarPorId(localId).ifPresent(local -> {
+            VBox panel = new VBox(10);
+            panel.setPrefWidth(340);
+            panel.setPadding(new Insets(18));
+            panel.getStyleClass().add("panel-lateral");
+            Label titulo = new Label(local.getNombre());
+            titulo.getStyleClass().add("titulo-seccion");
+            Label dir = new Label(local.getDireccion());
+            dir.getStyleClass().add("subtitulo");
+            Button cerrar = new Button("Cerrar");
+            cerrar.getStyleClass().add("boton-secundario");
+            cerrar.setOnAction(e -> contenedorPrincipal.setRight(null));
+            panel.getChildren().addAll(titulo, dir, cerrar);
+            contenedorPrincipal.setRight(panel);
+        });
+    }
+
+    public class PuenteJs {
+        public void abrirFicha(long localId) {
+            Platform.runLater(() -> abrirFichaLocal(localId));
+        }
     }
 
     protected void pintarLocales(List<Local> locales) {

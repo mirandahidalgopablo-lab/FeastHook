@@ -8,19 +8,22 @@ import com.google.gson.Gson;
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.VBox;
 import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
 import netscape.javascript.JSObject;
 
+import java.io.IOException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Controlador de la pantalla principal P-02 (mapa Leaflet de Sevilla).
@@ -82,21 +85,26 @@ public class MapaController implements Navegador.ControladorVista {
     }
 
     protected void abrirFichaLocal(long localId) {
-        contexto.getLocalService().buscarPorId(localId).ifPresent(local -> {
-            VBox panel = new VBox(10);
-            panel.setPrefWidth(340);
-            panel.setPadding(new Insets(18));
-            panel.getStyleClass().add("panel-lateral");
-            Label titulo = new Label(local.getNombre());
-            titulo.getStyleClass().add("titulo-seccion");
-            Label dir = new Label(local.getDireccion());
-            dir.getStyleClass().add("subtitulo");
-            Button cerrar = new Button("Cerrar");
-            cerrar.getStyleClass().add("boton-secundario");
-            cerrar.setOnAction(e -> contenedorPrincipal.setRight(null));
-            panel.getChildren().addAll(titulo, dir, cerrar);
+        Optional<Local> localOpt = contexto.getLocalService().buscarPorId(localId);
+        // CL-13: si el local fue desactivado, se informa y se refresca el mapa
+        if (localOpt.isEmpty() || !localOpt.get().isActivo()) {
+            contenedorPrincipal.setRight(null);
+            Alert alerta = new Alert(Alert.AlertType.INFORMATION, "Este local ya no está disponible.");
+            alerta.setHeaderText(null);
+            alerta.showAndWait();
+            pintarLocales(contexto.getLocalService().listarActivos());
+            return;
+        }
+        try {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/fxml/ficha.fxml"), "No se encuentra /fxml/ficha.fxml"));
+            Node panel = loader.load();
+            FichaLocalController fichaCtrl = loader.getController();
+            fichaCtrl.cargar(contexto, navegador, localOpt.get(), () -> contenedorPrincipal.setRight(null));
             contenedorPrincipal.setRight(panel);
-        });
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo abrir la ficha del local", e);
+        }
     }
 
     public class PuenteJs {

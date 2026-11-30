@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.feasthook.ui.LoginController">
+    <VBox alignment="CENTER" maxWidth="420" spacing="16" styleClass="tarjeta">
+        <padding>
+            <Insets top="28" right="28" bottom="28" left="28"/>
+        </padding>
+
+        <Label text="FeastHook" styleClass="titulo"/>
+        <Label text="Ambiente en tiempo real de los locales de Sevilla" styleClass="subtitulo" wrapText="true"/>
+
+        <TabPane fx:id="pestanas" tabClosingPolicy="UNAVAILABLE">
+            <Tab text="Iniciar sesión">
+                <VBox spacing="10">
+                    <padding>
+                        <Insets top="14" right="4" bottom="4" left="4"/>
+                    </padding>
+                    <Label text="Correo electrónico" styleClass="etiqueta-campo"/>
+                    <TextField fx:id="campoLoginEmail" promptText="pablo@feasthook.es"/>
+
+                    <Label text="Contraseña" styleClass="etiqueta-campo"/>
+                    <PasswordField fx:id="campoLoginPassword" promptText="Tu contraseña" onAction="#alIniciarSesion"/>
+
+                    <Button text="Entrar" onAction="#alIniciarSesion" maxWidth="Infinity" styleClass="boton-primario"/>
+                </VBox>
+            </Tab>
+
+            <Tab text="Crear cuenta">
+                <VBox spacing="10">
+                    <padding>
+                        <Insets top="14" right="4" bottom="4" left="4"/>
+                    </padding>
+                    <Label text="Alias público" styleClass="etiqueta-campo"/>
+                    <TextField fx:id="campoRegAlias" promptText="Mínimo 3 caracteres"/>
+
+                    <Label text="Correo electrónico" styleClass="etiqueta-campo"/>
+                    <TextField fx:id="campoRegEmail" promptText="nombre@correo.es"/>
+
+                    <Label text="Contraseña (mín. 8 caracteres)" styleClass="etiqueta-campo"/>
+                    <PasswordField fx:id="campoRegPassword" promptText="Mínimo 8 caracteres"/>
+
+                    <Label text="Repite la contraseña" styleClass="etiqueta-campo"/>
+                    <PasswordField fx:id="campoRegRepetir" promptText="Repite la contraseña" onAction="#alRegistrarse"/>
+
+                    <Button text="Registrarse" onAction="#alRegistrarse" maxWidth="Infinity" styleClass="boton-primario"/>
+                </VBox>
+            </Tab>
+        </TabPane>
+
+        <Label fx:id="lblMensaje" wrapText="true" managed="false" visible="false"/>
+
+        <Separator/>
+
+        <Button text="Entrar como invitado" onAction="#alEntrarInvitado" maxWidth="Infinity" styleClass="boton-secundario"/>
+    </VBox>
+</StackPane>

@@ -1,5 +1,4 @@
-/* Tema oscuro de FeastHook. Se cambian los colores base de Modena
-   y el resto de controles los calculan a partir de estos. */
+/* Tema oscuro de FeastHook. */
 .root {
     -fx-base: #23232b;
     -fx-background: #15151a;
@@ -10,4 +9,114 @@
     -fx-background-color: -fx-background;
     -fx-font-family: "Segoe UI", "Roboto", sans-serif;
     -fx-font-size: 14px;
+    -fx-text-fill: #f1f5f9;
+}
+
+.tarjeta {
+    -fx-background-color: #1e1e26;
+    -fx-background-radius: 12;
+    -fx-border-color: #2e2e3a;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 24;
+}
+
+.titulo {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffffff;
+}
+
+.subtitulo {
+    -fx-font-size: 13px;
+    -fx-text-fill: #94a3b8;
+}
+
+.titulo-seccion {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f8fafc;
+}
+
+.etiqueta-campo {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #cbd5e1;
+}
+
+.boton-primario {
+    -fx-background-color: #e0457b;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 10 18 10 18;
+    -fx-cursor: hand;
+}
+
+.boton-primario:hover {
+    -fx-background-color: #f0568c;
+}
+
+.boton-secundario {
+    -fx-background-color: #2b2b36;
+    -fx-text-fill: #e2e8f0;
+    -fx-background-radius: 8;
+    -fx-border-color: #3f3f4e;
+    -fx-border-radius: 8;
+    -fx-padding: 8 14 8 14;
+    -fx-cursor: hand;
+}
+
+.boton-secundario:hover {
+    -fx-background-color: #353543;
+}
+
+.error-label {
+    -fx-text-fill: #f87171;
+    -fx-font-size: 13px;
+}
+
+.exito-label {
+    -fx-text-fill: #4ade80;
+    -fx-font-size: 13px;
+}
+
+.aviso-label {
+    -fx-text-fill: #fbbf24;
+    -fx-font-size: 12px;
+}
+
+.barra-superior {
+    -fx-background-color: #1a1a22;
+    -fx-border-color: #2c2c38;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 10 16 10 16;
+}
+
+.panel-lateral {
+    -fx-background-color: #1b1b23;
+    -fx-border-color: #2c2c38;
+    -fx-border-width: 0 0 0 1;
+    -fx-padding: 18;
+}
+
+.badge-estado {
+    -fx-background-radius: 999;
+    -fx-padding: 4 10 4 10;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.badge-abierto {
+    -fx-background-color: #1e293b;
+    -fx-text-fill: #94a3b8;
+    -fx-border-color: #475569;
+    -fx-border-radius: 999;
+}
+
+.badge-cerrado {
+    -fx-background-color: #27272f;
+    -fx-text-fill: #9ca3af;
+    -fx-border-color: #4b5563;
+    -fx-border-radius: 999;
 }

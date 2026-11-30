@@ -1,0 +1,235 @@
+package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.TipoLocal;
+import com.feasthook.modelo.Usuario;
+import com.google.gson.Gson;
+import javafx.application.Platform;
+import javafx.concurrent.Worker;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.web.WebEngine;
+import javafx.scene.web.WebView;
+import netscape.javascript.JSObject;
+
+import java.io.IOException;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Controlador de la pantalla principal P-02 (mapa Leaflet de Sevilla y filtros RF-11).
+ */
+public class MapaController implements Navegador.ControladorVista {
+
+    @FXML private BorderPane contenedorPrincipal;
+    @FXML private Label lblUsuario;
+    @FXML private ComboBox<OpcionTipo> comboTipo;
+    @FXML private CheckBox chkAbiertoAhora;
+    @FXML private Button btnLista;
+    @FXML private Button btnFijarUbicacion;
+    @FXML private Button btnVolverPanel;
+    @FXML private Button btnSesion;
+    @FXML private VBox panelLista;
+    @FXML private ListView<Local> listaLocales;
+    @FXML private WebView webViewMapa;
+
+    private final Gson gson = new Gson();
+    private AppContext contexto;
+    private Navegador navegador;
+    private WebEngine motorWeb;
+    private boolean mapaListo;
+    // Referencia fuerte al puente para que el recolector de basura no lo elimine
+    private PuenteJs puenteJs;
+
+    @Override
+    public void inicializar(AppContext contexto, Navegador navegador) {
+        this.contexto = contexto;
+        this.navegador = navegador;
+
+        configurarBarraSuperior();
+        configurarFiltrosYLista();
+        inicializarMapa();
+    }
+
+    private void configurarBarraSuperior() {
+        Usuario u = contexto.getSesionActual().getUsuario();
+        if (u == null) {
+            lblUsuario.setText("Modo invitado");
+            btnSesion.setText("Iniciar sesión");
+            return;
+        }
+        lblUsuario.setText(u.getAlias() + " · Reputación " + u.getReputacion().valor());
+        btnSesion.setText("Cerrar sesión");
+        if (u.getRol() == Rol.PROMOTOR || u.getRol() == Rol.ADMIN) {
+            btnVolverPanel.setVisible(true);
+            btnVolverPanel.setManaged(true);
+        }
+    }
+
+    private void configurarFiltrosYLista() {
+        comboTipo.getItems().add(new OpcionTipo("Todos los tipos", null));
+        for (TipoLocal tipo : TipoLocal.values()) {
+            comboTipo.getItems().add(new OpcionTipo(tipo.getEtiqueta(), tipo));
+        }
+        comboTipo.getSelectionModel().selectFirst();
+
+        // CL-31: lista alternativa de locales utilizable aunque el mapa no tenga conexión
+        listaLocales.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(Local item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item.getNombre() + " (" + item.getTipo().getEtiqueta() + ")");
+                }
+            }
+        });
+        listaLocales.setOnMouseClicked(ev -> {
+            Local seleccionado = listaLocales.getSelectionModel().getSelectedItem();
+            if (seleccionado != null) {
+                abrirFichaLocal(seleccionado.getId());
+            }
+        });
+    }
+
+    private void inicializarMapa() {
+        motorWeb = webViewMapa.getEngine();
+        puenteJs = new PuenteJs();
+        motorWeb.getLoadWorker().stateProperty().addListener((obs, anterior, estado) -> {
+            if (estado == Worker.State.SUCCEEDED) {
+                JSObject ventanaJs = (JSObject) motorWeb.executeScript("window");
+                ventanaJs.setMember("java", puenteJs);
+                mapaListo = true;
+                aplicarFiltros();
+            }
+        });
+        String urlMapa = Objects.requireNonNull(
+                getClass().getResource("/mapa/mapa.html"),
+                "No se encuentra /mapa/mapa.html").toExternalForm();
+        motorWeb.load(urlMapa);
+    }
+
+    @FXML
+    protected void aplicarFiltros() {
+        OpcionTipo opcion = comboTipo.getValue();
+        TipoLocal tipo = opcion != null ? opcion.tipo() : null;
+        boolean soloAbiertos = chkAbiertoAhora.isSelected();
+
+        ZonedDateTime ahora = ZonedDateTime.now(contexto.getReloj());
+        List<Local> filtrados = contexto.getLocalService().filtrar(tipo, soloAbiertos, ahora);
+        listaLocales.getItems().setAll(filtrados);
+
+        if (mapaListo) {
+            pintarLocales(filtrados, ahora);
+        }
+    }
+
+    @FXML
+    private void alAlternarLista() {
+        boolean mostrar = !panelLista.isVisible();
+        panelLista.setVisible(mostrar);
+        panelLista.setManaged(mostrar);
+    }
+
+    protected void abrirFichaLocal(long localId) {
+        Optional<Local> localOpt = contexto.getLocalService().buscarPorId(localId);
+        // CL-13: si el local fue desactivado, se informa y se refresca el mapa
+        if (localOpt.isEmpty() || !localOpt.get().isActivo()) {
+            contenedorPrincipal.setRight(null);
+            Alert alerta = new Alert(Alert.AlertType.INFORMATION, "Este local ya no está disponible.");
+            alerta.setHeaderText(null);
+            alerta.showAndWait();
+            aplicarFiltros();
+            return;
+        }
+        try {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/fxml/ficha.fxml"), "No se encuentra /fxml/ficha.fxml"));
+            Node panel = loader.load();
+            FichaLocalController fichaCtrl = loader.getController();
+            fichaCtrl.cargar(contexto, navegador, localOpt.get(), () -> contenedorPrincipal.setRight(null));
+            contenedorPrincipal.setRight(panel);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo abrir la ficha del local", e);
+        }
+    }
+
+    public class PuenteJs {
+        public void abrirFicha(long localId) {
+            Platform.runLater(() -> abrirFichaLocal(localId));
+        }
+    }
+
+    protected void pintarLocales(List<Local> locales, ZonedDateTime ahora) {
+        List<MarcadorLocalDto> dtos = new ArrayList<>();
+        for (Local local : locales) {
+            boolean abierto = contexto.getLocalService().estaAbierto(local, ahora);
+            // RNF-09: color, icono y texto en cada marcador
+            String texto = abierto ? "Sin datos" : "Cerrado";
+            String icono = abierto ? "?" : "✕";
+            String color = abierto ? "#64748b" : "#475569";
+            dtos.add(new MarcadorLocalDto(
+                    local.getId(),
+                    local.getNombre(),
+                    local.getTipo().getEtiqueta(),
+                    abierto,
+                    texto,
+                    color,
+                    icono,
+                    !abierto,
+                    local.getUbicacion().latitud(),
+                    local.getUbicacion().longitud()
+            ));
+        }
+        String json = gson.toJson(dtos);
+        motorWeb.executeScript("pintarLocales(" + json + ");");
+    }
+
+    @FXML
+    private void alVolverPanel() {
+        Usuario u = contexto.getSesionActual().getUsuario();
+        navegador.irSegunRol(u);
+    }
+
+    @FXML
+    private void alCerrarSesion() {
+        contexto.getAuthService().cerrarSesion();
+        navegador.irALogin();
+    }
+
+    private record OpcionTipo(String etiqueta, TipoLocal tipo) {
+        @Override
+        public String toString() {
+            return etiqueta;
+        }
+    }
+
+    private record MarcadorLocalDto(
+            long id,
+            String nombre,
+            String tipo,
+            boolean abierto,
+            String estadoTexto,
+            String estadoColor,
+            String estadoIcono,
+            boolean tachado,
+            double latitud,
+            double longitud) {
+    }
+}

@@ -4,14 +4,25 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.web.WebView?>
 
-<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+<BorderPane fx:id="contenedorPrincipal" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.feasthook.ui.MapaController">
     <top>
         <HBox spacing="12" alignment="CENTER_LEFT" styleClass="barra-superior">
             <Label text="FeastHook" styleClass="titulo-seccion"/>
             <Label fx:id="lblUsuario" styleClass="subtitulo"/>
-            <Button text="Cerrar sesión" onAction="#alCerrarSesion" styleClass="boton-secundario"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnFijarUbicacion" text="Fijar mi ubicación" disable="true" styleClass="boton-secundario"/>
+            <Button fx:id="btnVolverPanel" text="Mi panel" onAction="#alVolverPanel" visible="false" managed="false" styleClass="boton-secundario"/>
+            <Button fx:id="btnSesion" text="Cerrar sesión" onAction="#alCerrarSesion" styleClass="boton-secundario"/>
         </HBox>
     </top>
+    <center>
+        <StackPane>
+            <WebView fx:id="webViewMapa"/>
+        </StackPane>
+    </center>
 </BorderPane>

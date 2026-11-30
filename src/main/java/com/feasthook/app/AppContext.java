@@ -31,6 +31,7 @@ import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
 import com.feasthook.servicio.AuthService;
 import com.feasthook.servicio.ConsensoService;
+import com.feasthook.servicio.FavoritoService;
 import com.feasthook.servicio.GeocercaService;
 import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
@@ -84,6 +85,7 @@ public class AppContext {
     private final Planificador planificador;
     private final TramoPrecioService tramoPrecioService;
     private final PromotorService promotorService;
+    private final FavoritoService favoritoService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -131,6 +133,7 @@ public class AppContext {
                 localRepository, horarioRepository, tramoPrecioRepository);
         this.promotorService = new PromotorService(
                 localRepository, horarioRepository, eventoRepository, tramoPrecioService);
+        this.favoritoService = new FavoritoService(favoritoRepository, localRepository, reloj);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -270,5 +273,9 @@ public class AppContext {
 
     public PromotorService getPromotorService() {
         return promotorService;
+    }
+
+    public FavoritoService getFavoritoService() {
+        return favoritoService;
     }
 }

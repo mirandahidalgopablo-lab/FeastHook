@@ -71,6 +71,12 @@
     -fx-background-color: #353543;
 }
 
+.toggle-button:selected {
+    -fx-background-color: #e0457b;
+    -fx-text-fill: white;
+    -fx-border-color: #f472b6;
+}
+
 .error-label {
     -fx-text-fill: #f87171;
     -fx-font-size: 13px;

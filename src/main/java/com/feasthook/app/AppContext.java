@@ -30,8 +30,13 @@ import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
 import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
 import com.feasthook.servicio.AuthService;
+import com.feasthook.servicio.ConsensoService;
+import com.feasthook.servicio.GeocercaService;
 import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
+import com.feasthook.servicio.ParametrosConsenso;
+import com.feasthook.servicio.ReporteService;
+import com.feasthook.util.EventBus;
 
 import java.time.Clock;
 
@@ -62,9 +67,13 @@ public class AppContext {
     private final SimulacionRepository simulacionRepository;
 
     private final SesionActual sesionActual;
+    private final EventBus eventBus;
     private final AuthService authService;
     private final HorarioService horarioService;
     private final LocalService localService;
+    private final GeocercaService geocercaService;
+    private final ConsensoService consensoService;
+    private final ReporteService reporteService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -88,10 +97,17 @@ public class AppContext {
         this.simulacionRepository = new JdbcSimulacionRepository(transactionManager);
 
         this.sesionActual = new SesionActual();
+        this.eventBus = new EventBus();
         this.authService = new AuthService(usuarioRepository, sesionActual, reloj);
         this.horarioService = new HorarioService(horarioRepository, configuracion, reloj.getZone());
         this.localService = new LocalService(
                 localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
+        this.geocercaService = new GeocercaService(configuracion);
+        this.consensoService = new ConsensoService(ParametrosConsenso.desde(configuracion));
+        this.reporteService = new ReporteService(
+                reporteRepository, localRepository, usuarioRepository,
+                geocercaService, horarioService, consensoService,
+                transactionManager, eventBus, configuracion, reloj);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -184,6 +200,10 @@ public class AppContext {
         return sesionActual;
     }
 
+    public EventBus getEventBus() {
+        return eventBus;
+    }
+
     public AuthService getAuthService() {
         return authService;
     }
@@ -194,5 +214,17 @@ public class AppContext {
 
     public LocalService getLocalService() {
         return localService;
+    }
+
+    public GeocercaService getGeocercaService() {
+        return geocercaService;
+    }
+
+    public ConsensoService getConsensoService() {
+        return consensoService;
+    }
+
+    public ReporteService getReporteService() {
+        return reporteService;
     }
 }

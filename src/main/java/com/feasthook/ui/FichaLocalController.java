@@ -1,6 +1,7 @@
 package com.feasthook.ui;
 
 import com.feasthook.app.AppContext;
+import com.feasthook.modelo.EstadoLocal;
 import com.feasthook.modelo.EventoNoche;
 import com.feasthook.modelo.Horario;
 import com.feasthook.modelo.Local;
@@ -8,12 +9,19 @@ import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.TramoPrecio;
 import com.feasthook.modelo.Usuario;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 
+import java.io.IOException;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -37,11 +45,13 @@ public class FichaLocalController {
 
     private AppContext contexto;
     private Navegador navegador;
+    private Local local;
     private Runnable alCerrarCallback;
 
     public void cargar(AppContext contexto, Navegador navegador, Local local, Runnable alCerrarCallback) {
         this.contexto = contexto;
         this.navegador = navegador;
+        this.local = local;
         this.alCerrarCallback = alCerrarCallback;
 
         ZonedDateTime ahora = ZonedDateTime.now(contexto.getReloj());
@@ -61,7 +71,7 @@ public class FichaLocalController {
             lblEstado.getStyleClass().setAll("badge-estado", "badge-cerrado");
         }
 
-        lblConsenso.setText("Sin datos suficientes (disponible en Fase 3)");
+        actualizarConsenso(abierto);
 
         if (horarioOpt.isPresent()) {
             Horario h = horarioOpt.get();
@@ -105,6 +115,47 @@ public class FichaLocalController {
         configurarBotonesSegunRol();
     }
 
+    private void actualizarConsenso(boolean abierto) {
+        EstadoLocal estado = contexto.getReporteService().calcularEstadoActual(local.getId());
+        if (!estado.suficiente()) {
+            lblConsenso.setText("Sin datos suficientes");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (!abierto) {
+            sb.append("(Local cerrado · últimos datos antes del cierre)\n");
+        }
+        if (estado.nivelAforo() != null) {
+            sb.append("Aforo: ").append(etiquetaAforo(estado.nivelAforo())).append("\n");
+        }
+        if (estado.colaMin() != null) {
+            sb.append("Cola: ").append(estado.colaMin()).append(" min\n");
+        }
+        if (estado.precioEntrada() != null) {
+            sb.append(String.format("Entrada reportada: %.2f €\n", estado.precioEntrada()));
+        }
+        if (estado.precioCopa() != null) {
+            sb.append(String.format("Copa reportada: %.2f €\n", estado.precioCopa()));
+        }
+        long pct = Math.round(estado.fiabilidad() * 100);
+        sb.append(estado.nReportes()).append(estado.nReportes() == 1 ? " reporte" : " reportes")
+                .append(" · fiabilidad ").append(pct).append(" %");
+        lblConsenso.setText(sb.toString());
+    }
+
+    private String etiquetaAforo(int nivel) {
+        if (nivel <= 2) {
+            return nivel + "/5 · Tranquilo";
+        }
+        if (nivel == 3) {
+            return "3/5 · Animado";
+        }
+        if (nivel == 4) {
+            return "4/5 · Lleno";
+        }
+        return "5/5 · A tope";
+    }
+
     private void configurarBotonesSegunRol() {
         Usuario u = contexto.getSesionActual().getUsuario();
         // CL-17 / RN-01.6: un promotor no puede reportar, la opción no aparece en su interfaz
@@ -122,7 +173,33 @@ public class FichaLocalController {
             navegador.irALogin();
             return;
         }
-        mostrarAviso("El envío de reportes se activa en la Fase 3.");
+        if (contexto.getSesionActual().getUbicacionSimulada() == null) {
+            mostrarAviso("Primero pulsa 'Fijar mi ubicación' en la barra superior y pincha en el mapa.");
+            return;
+        }
+        try {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/fxml/reportar.fxml"), "No se encuentra /fxml/reportar.fxml"));
+            Parent raiz = loader.load();
+
+            Stage dialogo = new Stage();
+            dialogo.initModality(Modality.APPLICATION_MODAL);
+            dialogo.initOwner(btnReportar.getScene().getWindow());
+            dialogo.setTitle("Reportar · " + local.getNombre());
+
+            ReporteController ctrl = loader.getController();
+            ctrl.configurar(contexto, local, dialogo,
+                    () -> cargar(contexto, navegador, local, alCerrarCallback));
+
+            Scene escena = new Scene(raiz);
+            escena.getStylesheets().add(Objects.requireNonNull(
+                    getClass().getResource("/css/oscuro.css")).toExternalForm());
+            dialogo.setScene(escena);
+            dialogo.setResizable(false);
+            dialogo.showAndWait();
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo abrir el diálogo de reporte", e);
+        }
     }
 
     @FXML

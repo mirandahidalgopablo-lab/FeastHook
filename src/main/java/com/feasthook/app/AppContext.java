@@ -35,7 +35,10 @@ import com.feasthook.servicio.GeocercaService;
 import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
 import com.feasthook.servicio.ParametrosConsenso;
+import com.feasthook.servicio.Planificador;
 import com.feasthook.servicio.ReporteService;
+import com.feasthook.servicio.ReputacionService;
+import com.feasthook.servicio.VotoService;
 import com.feasthook.util.EventBus;
 
 import java.time.Clock;
@@ -74,6 +77,9 @@ public class AppContext {
     private final GeocercaService geocercaService;
     private final ConsensoService consensoService;
     private final ReporteService reporteService;
+    private final ReputacionService reputacionService;
+    private final VotoService votoService;
+    private final Planificador planificador;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -104,10 +110,19 @@ public class AppContext {
                 localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
         this.geocercaService = new GeocercaService(configuracion);
         this.consensoService = new ConsensoService(ParametrosConsenso.desde(configuracion));
+        this.reputacionService = new ReputacionService(
+                usuarioRepository, cambioReputacionRepository, sesionActual, configuracion, reloj);
         this.reporteService = new ReporteService(
                 reporteRepository, localRepository, usuarioRepository,
-                geocercaService, horarioService, consensoService,
+                geocercaService, horarioService, consensoService, reputacionService,
                 transactionManager, eventBus, configuracion, reloj);
+        this.votoService = new VotoService(
+                votoRepository, reporteRepository, localRepository, usuarioRepository,
+                geocercaService, horarioService, reporteService, reputacionService,
+                transactionManager, eventBus, configuracion, reloj);
+        this.planificador = new Planificador(
+                reporteRepository, votoRepository, localService, reporteService,
+                reputacionService, transactionManager, eventBus, configuracion, reloj);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -129,6 +144,7 @@ public class AppContext {
     }
 
     public void cerrar() {
+        planificador.detener();
         dataSourceProvider.cerrar();
     }
 
@@ -226,5 +242,17 @@ public class AppContext {
 
     public ReporteService getReporteService() {
         return reporteService;
+    }
+
+    public ReputacionService getReputacionService() {
+        return reputacionService;
+    }
+
+    public VotoService getVotoService() {
+        return votoService;
+    }
+
+    public Planificador getPlanificador() {
+        return planificador;
     }
 }

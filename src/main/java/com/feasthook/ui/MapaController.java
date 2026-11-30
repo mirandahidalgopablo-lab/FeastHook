@@ -50,6 +50,7 @@ public class MapaController implements Navegador.ControladorVista {
     @FXML private Label lblPrecision;
     @FXML private Spinner<Integer> spinnerPrecision;
     @FXML private Button btnFijarUbicacion;
+    @FXML private Button btnMiActividad;
     @FXML private Button btnVolverPanel;
     @FXML private Button btnSesion;
     @FXML private VBox panelLista;
@@ -107,12 +108,18 @@ public class MapaController implements Navegador.ControladorVista {
             lblUsuario.setText("Modo invitado");
             btnSesion.setText("Iniciar sesión");
             ocultarControlesUbicacion();
+            btnMiActividad.setVisible(false);
+            btnMiActividad.setManaged(false);
             return;
         }
+        u = contexto.getReputacionService().recargarUsuario(u.getId()).orElse(u);
+        contexto.getSesionActual().iniciar(u);
         lblUsuario.setText(u.getAlias() + " · Reputación " + u.getReputacion().valor());
         btnSesion.setText("Cerrar sesión");
         if (u.getRol() == Rol.PROMOTOR) {
             ocultarControlesUbicacion();
+            btnMiActividad.setVisible(false);
+            btnMiActividad.setManaged(false);
         }
         if (u.getRol() == Rol.PROMOTOR || u.getRol() == Rol.ADMIN) {
             btnVolverPanel.setVisible(true);
@@ -320,6 +327,12 @@ public class MapaController implements Navegador.ControladorVista {
         }
         String json = gson.toJson(dtos);
         motorWeb.executeScript("pintarLocales(" + json + ");");
+    }
+
+    @FXML
+    private void alIrAMiActividad() {
+        desuscribirEventos();
+        navegador.irAMiActividad();
     }
 
     @FXML

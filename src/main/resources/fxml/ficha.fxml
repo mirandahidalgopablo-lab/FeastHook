@@ -57,6 +57,8 @@
             <Button fx:id="btnFavorito" text="Favorito" onAction="#alFavorito" styleClass="boton-secundario"/>
         </HBox>
 
+        <Button fx:id="btnVerReportes" text="Ver reportes recientes" onAction="#alVerReportes" maxWidth="Infinity" styleClass="boton-secundario"/>
+
         <Label fx:id="lblAviso" styleClass="aviso-label" wrapText="true" visible="false" managed="false"/>
     </VBox>
 </ScrollPane>

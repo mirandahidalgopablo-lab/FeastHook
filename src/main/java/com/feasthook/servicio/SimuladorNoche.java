@@ -38,6 +38,7 @@ import com.feasthook.util.RelojSimulado;
 import com.google.gson.Gson;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -125,8 +126,8 @@ public class SimuladorNoche {
         this.simulacionRepository = simulacionRepository;
     }
 
-    public Simulacion ejecutar(ParametrosSimulacion params, Usuario admin,
-                               Consumer<ProgresoSimulacion> alProgresar) {
+    public InformeEvaluacion ejecutar(ParametrosSimulacion params, Usuario admin,
+                                      Consumer<ProgresoSimulacion> alProgresar) {
         if (admin == null || admin.getRol() != Rol.ADMIN) {
             throw new OperacionNoPermitidaException("Solo el administrador puede ejecutar simulaciones");
         }
@@ -191,6 +192,8 @@ public class SimuladorNoche {
         eventBus.suscribir(EstadoLocalCambiado.class, capturaEstado);
 
         int totalReportes = 0;
+        int honestos = 0;
+        int maliciosos = 0;
         List<RegistroFranja> franjasEvaluables = new ArrayList<>();
         try {
             for (int minuto = 0; minuto < params.duracionMinutos(); minuto++) {
@@ -213,9 +216,12 @@ public class SimuladorNoche {
                 }
 
                 if (!localesAbiertos.isEmpty()) {
-                    totalReportes += simularPaso(
+                    PasoResultado paso = simularPaso(
                             minuto, params, simulacion.getId(), usuarios, locales, localesAbiertos,
                             objetivoId, curvasReales, rng, reporteSim, votoSim, relojSim);
+                    honestos += paso.honestos();
+                    maliciosos += paso.maliciosos();
+                    totalReportes = honestos + maliciosos;
                 }
 
                 // Cada 15 minutos simulados se guarda la fotografía de cada local abierto en estado_franja
@@ -233,19 +239,25 @@ public class SimuladorNoche {
                 dormir(Math.max(1L, 60_000L / params.velocidad()));
             }
 
-            simulacion.setEstado(EstadoSimulacion.COMPLETADA);
-            simulacion.setFin(Instant.now());
+            InformeEvaluacion informe = evaluar(
+                    simulacion.getId(), params.semilla(), franjasEvaluables, honestos, maliciosos);
             simulacionRepository.actualizarResultado(
-                    simulacion.getId(), simulacion.getFin(), EstadoSimulacion.COMPLETADA,
-                    BigDecimal.ZERO, BigDecimal.ZERO);
-            return simulacion;
+                    simulacion.getId(),
+                    Instant.now(),
+                    EstadoSimulacion.COMPLETADA,
+                    BigDecimal.valueOf(informe.errorMedioAforo()).setScale(3, RoundingMode.HALF_UP),
+                    BigDecimal.valueOf(informe.pctFranjasCorrectas()).setScale(2, RoundingMode.HALF_UP));
+            return informe;
         } catch (RuntimeException e) {
             // CU-12 E-02 / CL-33: error en mitad deja la simulación como INCOMPLETA conservando lo generado
-            simulacion.setEstado(EstadoSimulacion.INCOMPLETA);
-            simulacion.setFin(Instant.now());
+            InformeEvaluacion parcial = evaluar(
+                    simulacion.getId(), params.semilla(), franjasEvaluables, honestos, maliciosos);
             simulacionRepository.actualizarResultado(
-                    simulacion.getId(), simulacion.getFin(), EstadoSimulacion.INCOMPLETA,
-                    BigDecimal.ZERO, BigDecimal.ZERO);
+                    simulacion.getId(),
+                    Instant.now(),
+                    EstadoSimulacion.INCOMPLETA,
+                    BigDecimal.valueOf(parcial.errorMedioAforo()).setScale(3, RoundingMode.HALF_UP),
+                    BigDecimal.valueOf(parcial.pctFranjasCorrectas()).setScale(2, RoundingMode.HALF_UP));
             throw e;
         } finally {
             enEjecucion = false;
@@ -253,7 +265,58 @@ public class SimuladorNoche {
         }
     }
 
-    private int simularPaso(int minuto,
+    /**
+     * RF-25 / OE-04: compara el nivel de aforo consensuado en cada franja de 15 min
+     * contra la curva real simulada. Se considera correcta si |consensuado - real| <= 1.
+     */
+    public InformeEvaluacion evaluar(long simulacionId, long semilla, List<RegistroFranja> franjas,
+                                     int honestos, int maliciosos) {
+        int conDatos = 0;
+        int correctas = 0;
+        double sumaError = 0.0;
+        Map<Long, List<Integer>> erroresPorLocal = new HashMap<>();
+
+        for (RegistroFranja f : franjas) {
+            EstadoLocal e = f.estadoConsensuado();
+            if (!e.suficiente() || e.nivelAforo() == null) {
+                continue;
+            }
+            int err = Math.abs(e.nivelAforo() - f.aforoReal());
+            conDatos++;
+            sumaError += err;
+            if (err <= 1) {
+                correctas++;
+            }
+            erroresPorLocal.computeIfAbsent(f.localId(), k -> new ArrayList<>()).add(err);
+        }
+
+        double errorMedio = conDatos == 0 ? 0.0 : sumaError / conDatos;
+        double pctCorrectas = conDatos == 0 ? 0.0 : (correctas * 100.0) / conDatos;
+
+        Map<Long, Double> mediaLocal = new HashMap<>();
+        for (var entry : erroresPorLocal.entrySet()) {
+            double s = 0.0;
+            for (int v : entry.getValue()) {
+                s += v;
+            }
+            mediaLocal.put(entry.getKey(), s / entry.getValue().size());
+        }
+
+        return new InformeEvaluacion(
+                simulacionId,
+                semilla,
+                EstadoSimulacion.COMPLETADA,
+                franjas.size(),
+                conDatos,
+                errorMedio,
+                pctCorrectas,
+                honestos,
+                maliciosos,
+                mediaLocal
+        );
+    }
+
+    private PasoResultado simularPaso(int minuto,
                             ParametrosSimulacion params,
                             long simulacionId,
                             List<Usuario> usuarios,
@@ -265,7 +328,8 @@ public class SimuladorNoche {
                             ReporteService reporteSim,
                             VotoService votoSim,
                             RelojSimulado relojSim) {
-        int emitidos = 0;
+        int honestos = 0;
+        int maliciosos = 0;
         Local localObjetivo = buscarEnLista(localesAbiertos, objetivoId);
 
         for (int i = 0; i < usuarios.size(); i++) {
@@ -279,7 +343,7 @@ public class SimuladorNoche {
                     int aforoFalso = aforoReal >= 3 ? 1 : 5;
                     int colaFalsa = aforoReal >= 3 ? 0 : 75;
                     if (intentarReportar(u, localObjetivo, aforoFalso, colaFalsa, simulacionId, true, rng, reporteSim)) {
-                        emitidos++;
+                        maliciosos++;
                     }
                 }
                 continue;
@@ -297,18 +361,18 @@ public class SimuladorNoche {
                 int aforo = Math.max(1, Math.min(5, aforoReal + ruido));
                 int cola = Math.max(0, (aforoReal - 1) * 7 + (rng.nextInt(3) - 1) * 5);
                 if (intentarReportar(u, destino, aforo, cola, simulacionId, false, rng, reporteSim)) {
-                    emitidos++;
+                    honestos++;
                 }
                 intentarVotar(u, destino, aforoReal, rng, reporteSim, votoSim);
             } else if (perfil == PerfilSimulado.TROLL) {
                 int aforoFalso = aforoReal >= 3 ? 1 : 5;
                 int colaFalsa = aforoReal >= 3 ? 0 : 80;
                 if (intentarReportar(u, destino, aforoFalso, colaFalsa, simulacionId, true, rng, reporteSim)) {
-                    emitidos++;
+                    maliciosos++;
                 }
             }
         }
-        return emitidos;
+        return new PasoResultado(honestos, maliciosos);
     }
 
     private boolean intentarReportar(Usuario u, Local local, int aforo, int cola,
@@ -492,7 +556,10 @@ public class SimuladorNoche {
         });
     }
 
-    private record RegistroFranja(long localId, int aforoReal, EstadoLocal estadoConsensuado) {
+    public record RegistroFranja(long localId, int aforoReal, EstadoLocal estadoConsensuado) {
+    }
+
+    private record PasoResultado(int honestos, int maliciosos) {
     }
 
     public record ProgresoSimulacion(int minutoActual, int duracionTotal, ZonedDateTime horaSimulada, int reportesEmitidos) {

@@ -43,6 +43,10 @@ public class Navegador {
             irAMapa();
             return;
         }
+        if (usuario.getRol() == Rol.PROMOTOR) {
+            cargar("/fxml/promotor.fxml", "FeastHook · Panel del promotor");
+            return;
+        }
         PanelPlaceholderController ctrl = cargar("/fxml/panel_placeholder.fxml", "FeastHook · Panel");
         ctrl.configurarParaRol(usuario.getRol());
     }

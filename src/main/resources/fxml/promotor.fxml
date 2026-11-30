@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.feasthook.ui.PromotorController">
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT" styleClass="barra-superior">
+            <Label text="Panel del promotor" styleClass="titulo-seccion"/>
+            <Label fx:id="lblUsuario" styleClass="subtitulo"/>
+            <ComboBox fx:id="comboLocal" prefWidth="240" onAction="#alCambiarLocal"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Ver mapa" onAction="#alVerMapa" styleClass="boton-secundario"/>
+            <Button text="Cerrar sesión" onAction="#alCerrarSesion" styleClass="boton-secundario"/>
+        </HBox>
+    </top>
+
+    <center>
+        <VBox spacing="12">
+            <padding>
+                <Insets top="16" right="18" bottom="16" left="18"/>
+            </padding>
+
+            <Label fx:id="lblMensaje" wrapText="true" visible="false" managed="false"/>
+
+            <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+                <Tab text="Horario semanal">
+                    <HBox spacing="16">
+                        <padding><Insets top="14" right="8" bottom="8" left="8"/></padding>
+                        <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="tarjeta">
+                            <Label text="Horarios actuales" styleClass="titulo-seccion"/>
+                            <ListView fx:id="listaHorarios" VBox.vgrow="ALWAYS"/>
+                            <Button text="Eliminar horario seleccionado" onAction="#alEliminarHorario" styleClass="boton-secundario"/>
+                        </VBox>
+                        <VBox spacing="10" prefWidth="320" styleClass="tarjeta">
+                            <Label text="Añadir o editar horario" styleClass="titulo-seccion"/>
+                            <Label text="Día de la semana" styleClass="etiqueta-campo"/>
+                            <ComboBox fx:id="comboDiaHorario" maxWidth="Infinity"/>
+                            <Label text="Hora de apertura (HH:mm)" styleClass="etiqueta-campo"/>
+                            <TextField fx:id="campoApertura" promptText="23:30"/>
+                            <Label text="Hora de cierre (HH:mm)" styleClass="etiqueta-campo"/>
+                            <TextField fx:id="campoCierre" promptText="06:00"/>
+                            <Button text="Guardar horario" onAction="#alGuardarHorario" maxWidth="Infinity" styleClass="boton-primario"/>
+                        </VBox>
+                    </HBox>
+                </Tab>
+
+                <Tab text="Tramos de precio">
+                    <HBox spacing="16">
+                        <padding><Insets top="14" right="8" bottom="8" left="8"/></padding>
+                        <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="tarjeta">
+                            <Label text="Tramos configurados" styleClass="titulo-seccion"/>
+                            <Label fx:id="lblCobertura" wrapText="true"/>
+                            <ListView fx:id="listaTramos" VBox.vgrow="ALWAYS"/>
+                            <Button text="Eliminar tramo seleccionado" onAction="#alEliminarTramo" styleClass="boton-secundario"/>
+                        </VBox>
+                        <VBox spacing="10" prefWidth="330" styleClass="tarjeta">
+                            <Label text="Nuevo tramo de precio" styleClass="titulo-seccion"/>
+                            <Label text="Día de la semana" styleClass="etiqueta-campo"/>
+                            <ComboBox fx:id="comboDiaTramo" maxWidth="Infinity" onAction="#actualizarAvisoCobertura"/>
+                            <HBox spacing="8">
+                                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                    <Label text="Inicio (HH:mm)" styleClass="etiqueta-campo"/>
+                                    <TextField fx:id="campoTramoInicio" promptText="23:30"/>
+                                </VBox>
+                                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                    <Label text="Fin (HH:mm)" styleClass="etiqueta-campo"/>
+                                    <TextField fx:id="campoTramoFin" promptText="01:30"/>
+                                </VBox>
+                            </HBox>
+                            <Label text="Precio de entrada (€)" styleClass="etiqueta-campo"/>
+                            <TextField fx:id="campoTramoPrecio" promptText="10,00"/>
+                            <Label text="Consumiciones incluidas" styleClass="etiqueta-campo"/>
+                            <Spinner fx:id="spinnerConsumiciones" maxWidth="Infinity"/>
+                            <Button text="Guardar tramo" onAction="#alGuardarTramo" maxWidth="Infinity" styleClass="boton-primario"/>
+                        </VBox>
+                    </HBox>
+                </Tab>
+
+                <Tab text="Eventos de la noche">
+                    <HBox spacing="16">
+                        <padding><Insets top="14" right="8" bottom="8" left="8"/></padding>
+                        <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="tarjeta">
+                            <Label text="Eventos publicados" styleClass="titulo-seccion"/>
+                            <ListView fx:id="listaEventos" VBox.vgrow="ALWAYS"/>
+                            <Button text="Eliminar evento seleccionado" onAction="#alEliminarEvento" styleClass="boton-secundario"/>
+                        </VBox>
+                        <VBox spacing="10" prefWidth="330" styleClass="tarjeta">
+                            <Label text="Publicar evento" styleClass="titulo-seccion"/>
+                            <Label text="Noche operativa" styleClass="etiqueta-campo"/>
+                            <DatePicker fx:id="selectorFechaEvento" maxWidth="Infinity"/>
+                            <Label text="Título" styleClass="etiqueta-campo"/>
+                            <TextField fx:id="campoTituloEvento" promptText="Ej: Fiesta Universitaria"/>
+                            <Label text="Descripción (opcional)" styleClass="etiqueta-campo"/>
+                            <TextArea fx:id="campoDescEvento" prefRowCount="3" wrapText="true"/>
+                            <Button text="Publicar evento" onAction="#alPublicarEvento" maxWidth="Infinity" styleClass="boton-primario"/>
+                        </VBox>
+                    </HBox>
+                </Tab>
+            </TabPane>
+        </VBox>
+    </center>
+</BorderPane>

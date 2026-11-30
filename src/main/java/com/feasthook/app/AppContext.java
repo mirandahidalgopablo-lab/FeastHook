@@ -36,6 +36,7 @@ import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
 import com.feasthook.servicio.ParametrosConsenso;
 import com.feasthook.servicio.Planificador;
+import com.feasthook.servicio.PromotorService;
 import com.feasthook.servicio.ReporteService;
 import com.feasthook.servicio.ReputacionService;
 import com.feasthook.servicio.TramoPrecioService;
@@ -82,6 +83,7 @@ public class AppContext {
     private final VotoService votoService;
     private final Planificador planificador;
     private final TramoPrecioService tramoPrecioService;
+    private final PromotorService promotorService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -127,6 +129,8 @@ public class AppContext {
                 reputacionService, transactionManager, eventBus, configuracion, reloj);
         this.tramoPrecioService = new TramoPrecioService(
                 localRepository, horarioRepository, tramoPrecioRepository);
+        this.promotorService = new PromotorService(
+                localRepository, horarioRepository, eventoRepository, tramoPrecioService);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -262,5 +266,9 @@ public class AppContext {
 
     public TramoPrecioService getTramoPrecioService() {
         return tramoPrecioService;
+    }
+
+    public PromotorService getPromotorService() {
+        return promotorService;
     }
 }

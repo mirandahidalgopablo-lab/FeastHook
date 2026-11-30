@@ -41,6 +41,7 @@ public class FichaLocalController {
     @FXML private Label lblEvento;
     @FXML private Button btnReportar;
     @FXML private Button btnFavorito;
+    @FXML private Button btnVerReportes;
     @FXML private Label lblAviso;
 
     private AppContext contexto;
@@ -164,6 +165,8 @@ public class FichaLocalController {
             btnReportar.setManaged(false);
             btnFavorito.setVisible(false);
             btnFavorito.setManaged(false);
+            btnVerReportes.setVisible(false);
+            btnVerReportes.setManaged(false);
         }
     }
 
@@ -209,6 +212,37 @@ public class FichaLocalController {
             return;
         }
         mostrarAviso("La gestión de favoritos y alertas se activa en la Fase 5.");
+    }
+
+    @FXML
+    private void alVerReportes() {
+        if (contexto.getSesionActual().esInvitado()) {
+            navegador.irALogin();
+            return;
+        }
+        try {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/fxml/reportes_recientes.fxml"),
+                    "No se encuentra /fxml/reportes_recientes.fxml"));
+            Parent raiz = loader.load();
+
+            Stage dialogo = new Stage();
+            dialogo.initModality(Modality.APPLICATION_MODAL);
+            dialogo.initOwner(btnVerReportes.getScene().getWindow());
+            dialogo.setTitle("Reportes · " + local.getNombre());
+
+            ReportesRecientesController ctrl = loader.getController();
+            ctrl.configurar(contexto, local, dialogo,
+                    () -> cargar(contexto, navegador, local, alCerrarCallback));
+
+            Scene escena = new Scene(raiz);
+            escena.getStylesheets().add(Objects.requireNonNull(
+                    getClass().getResource("/css/oscuro.css")).toExternalForm());
+            dialogo.setScene(escena);
+            dialogo.showAndWait();
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo abrir la lista de reportes recientes", e);
+        }
     }
 
     @FXML

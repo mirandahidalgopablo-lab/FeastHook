@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="12" prefWidth="520" prefHeight="460" styleClass="tarjeta"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.feasthook.ui.ReportesRecientesController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox spacing="2" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblTitulo" text="Reportes recientes" styleClass="titulo-seccion"/>
+            <Label text="Los autores se ocultan por privacidad (RNF-03)" styleClass="subtitulo"/>
+        </VBox>
+        <Button text="Actualizar" onAction="#cargarReportes" styleClass="boton-secundario"/>
+        <Button text="Cerrar" onAction="#alCerrar" styleClass="boton-secundario"/>
+    </HBox>
+
+    <ListView fx:id="listaReportes" VBox.vgrow="ALWAYS"/>
+
+    <Label fx:id="lblMensaje" wrapText="true" visible="false" managed="false"/>
+</VBox>

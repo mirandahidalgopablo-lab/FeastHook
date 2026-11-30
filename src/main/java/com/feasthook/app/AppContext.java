@@ -30,6 +30,7 @@ import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
 import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
 import com.feasthook.servicio.AuthService;
+import com.feasthook.servicio.GeocercaService;
 import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
 
@@ -65,6 +66,7 @@ public class AppContext {
     private final AuthService authService;
     private final HorarioService horarioService;
     private final LocalService localService;
+    private final GeocercaService geocercaService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -92,6 +94,7 @@ public class AppContext {
         this.horarioService = new HorarioService(horarioRepository, configuracion, reloj.getZone());
         this.localService = new LocalService(
                 localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
+        this.geocercaService = new GeocercaService(configuracion);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -194,5 +197,9 @@ public class AppContext {
 
     public LocalService getLocalService() {
         return localService;
+    }
+
+    public GeocercaService getGeocercaService() {
+        return geocercaService;
     }
 }

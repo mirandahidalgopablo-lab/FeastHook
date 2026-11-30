@@ -52,6 +52,7 @@ public class ReporteService {
     private final HorarioService horarioService;
     private final ConsensoService consensoService;
     private final ReputacionService reputacionService;
+    private final AlertaService alertaService;
     private final TransactionManager transactionManager;
     private final EventBus eventBus;
     private final Clock reloj;
@@ -67,6 +68,7 @@ public class ReporteService {
                           HorarioService horarioService,
                           ConsensoService consensoService,
                           ReputacionService reputacionService,
+                          AlertaService alertaService,
                           TransactionManager transactionManager,
                           EventBus eventBus,
                           Configuracion config,
@@ -78,6 +80,7 @@ public class ReporteService {
         this.horarioService = horarioService;
         this.consensoService = consensoService;
         this.reputacionService = reputacionService;
+        this.alertaService = alertaService;
         this.transactionManager = transactionManager;
         this.eventBus = eventBus;
         this.reloj = reloj;
@@ -169,12 +172,25 @@ public class ReporteService {
             return new ResultadoEmision(guardado, huboCorroboracion);
         });
 
-        // FA-02: si es VALIDO o se corroboró un sospechoso, recalculamos el estado y avisamos al mapa
+        // FA-02: si es VALIDO o se corroboró un sospechoso, recalculamos estado, evaluamos alertas y avisamos al mapa
         if (resultado.guardado().getEstado() == EstadoReporte.VALIDO || resultado.huboCorroboracion()) {
-            EstadoLocal nuevoEstado = calcularEstadoActual(localId);
-            eventBus.publicar(new EstadoLocalCambiado(localId, nuevoEstado));
+            recalcularYEvaluarAlertas(localId);
         }
         return resultado.guardado();
+    }
+
+    public EstadoLocal recalcularYEvaluarAlertas(long localId) {
+        Instant ahora = reloj.instant();
+        LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);
+        Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);
+        List<Reporte> recientes = reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);
+        Map<Long, Reputacion> reputaciones = cargarReputaciones(recientes);
+        EstadoLocal estado = consensoService.calcular(recientes, reputaciones, ahora);
+
+        localRepository.buscarPorId(localId)
+                .ifPresent(local -> alertaService.evaluar(local, estado, recientes));
+        eventBus.publicar(new EstadoLocalCambiado(localId, estado));
+        return estado;
     }
 
     /**

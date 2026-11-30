@@ -29,6 +29,7 @@ import com.feasthook.persistencia.jdbc.JdbcTramoPrecioRepository;
 import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
 import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.servicio.AlertaService;
 import com.feasthook.servicio.AuthService;
 import com.feasthook.servicio.ConsensoService;
 import com.feasthook.servicio.FavoritoService;
@@ -86,6 +87,7 @@ public class AppContext {
     private final TramoPrecioService tramoPrecioService;
     private final PromotorService promotorService;
     private final FavoritoService favoritoService;
+    private final AlertaService alertaService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -118,9 +120,12 @@ public class AppContext {
         this.consensoService = new ConsensoService(ParametrosConsenso.desde(configuracion));
         this.reputacionService = new ReputacionService(
                 usuarioRepository, cambioReputacionRepository, sesionActual, configuracion, reloj);
+        this.alertaService = new AlertaService(
+                alertaRepository, notificacionRepository, favoritoRepository, localRepository,
+                localService, transactionManager, configuracion, reloj);
         this.reporteService = new ReporteService(
                 reporteRepository, localRepository, usuarioRepository,
-                geocercaService, horarioService, consensoService, reputacionService,
+                geocercaService, horarioService, consensoService, reputacionService, alertaService,
                 transactionManager, eventBus, configuracion, reloj);
         this.votoService = new VotoService(
                 votoRepository, reporteRepository, localRepository, usuarioRepository,
@@ -277,5 +282,9 @@ public class AppContext {
 
     public FavoritoService getFavoritoService() {
         return favoritoService;
+    }
+
+    public AlertaService getAlertaService() {
+        return alertaService;
     }
 }

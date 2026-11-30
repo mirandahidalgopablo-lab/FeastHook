@@ -5,6 +5,7 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Spinner?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
@@ -25,7 +26,9 @@
             <Region HBox.hgrow="ALWAYS"/>
 
             <Button fx:id="btnLista" text="Lista" onAction="#alAlternarLista" styleClass="boton-secundario"/>
-            <Button fx:id="btnFijarUbicacion" text="Fijar mi ubicación" disable="true" styleClass="boton-secundario"/>
+            <Label fx:id="lblPrecision" text="Precisión (m):" styleClass="subtitulo"/>
+            <Spinner fx:id="spinnerPrecision" prefWidth="78"/>
+            <Button fx:id="btnFijarUbicacion" text="Fijar mi ubicación" onAction="#alFijarUbicacion" styleClass="boton-secundario"/>
             <Button fx:id="btnVolverPanel" text="Mi panel" onAction="#alVolverPanel" visible="false" managed="false" styleClass="boton-secundario"/>
             <Button fx:id="btnSesion" text="Cerrar sesión" onAction="#alCerrarSesion" styleClass="boton-secundario"/>
         </HBox>

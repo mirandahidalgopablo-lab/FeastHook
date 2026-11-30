@@ -1,6 +1,7 @@
 package com.feasthook.ui;
 
 import com.feasthook.app.AppContext;
+import com.feasthook.modelo.Coordenada;
 import com.feasthook.modelo.Local;
 import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.TipoLocal;
@@ -18,6 +19,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.web.WebEngine;
@@ -41,6 +44,8 @@ public class MapaController implements Navegador.ControladorVista {
     @FXML private ComboBox<OpcionTipo> comboTipo;
     @FXML private CheckBox chkAbiertoAhora;
     @FXML private Button btnLista;
+    @FXML private Label lblPrecision;
+    @FXML private Spinner<Integer> spinnerPrecision;
     @FXML private Button btnFijarUbicacion;
     @FXML private Button btnVolverPanel;
     @FXML private Button btnSesion;
@@ -53,6 +58,7 @@ public class MapaController implements Navegador.ControladorVista {
     private Navegador navegador;
     private WebEngine motorWeb;
     private boolean mapaListo;
+    private boolean seleccionandoUbicacion;
     // Referencia fuerte al puente para que el recolector de basura no lo elimine
     private PuenteJs puenteJs;
 
@@ -67,18 +73,44 @@ public class MapaController implements Navegador.ControladorVista {
     }
 
     private void configurarBarraSuperior() {
+        int precisionInicial = (int) Math.round(contexto.getSesionActual().getPrecisionMetros());
+        spinnerPrecision.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 100, precisionInicial, 5));
+        spinnerPrecision.setEditable(true);
+        spinnerPrecision.valueProperty().addListener((obs, a, nueva) -> {
+            Coordenada actual = contexto.getSesionActual().getUbicacionSimulada();
+            if (actual != null && nueva != null) {
+                contexto.getSesionActual().establecerUbicacion(actual, nueva);
+                if (mapaListo) {
+                    pintarUbicacionEnMapa(actual, nueva);
+                }
+            }
+        });
+
         Usuario u = contexto.getSesionActual().getUsuario();
         if (u == null) {
             lblUsuario.setText("Modo invitado");
             btnSesion.setText("Iniciar sesión");
+            ocultarControlesUbicacion();
             return;
         }
         lblUsuario.setText(u.getAlias() + " · Reputación " + u.getReputacion().valor());
         btnSesion.setText("Cerrar sesión");
+        if (u.getRol() == Rol.PROMOTOR) {
+            ocultarControlesUbicacion();
+        }
         if (u.getRol() == Rol.PROMOTOR || u.getRol() == Rol.ADMIN) {
             btnVolverPanel.setVisible(true);
             btnVolverPanel.setManaged(true);
         }
+    }
+
+    private void ocultarControlesUbicacion() {
+        lblPrecision.setVisible(false);
+        lblPrecision.setManaged(false);
+        spinnerPrecision.setVisible(false);
+        spinnerPrecision.setManaged(false);
+        btnFijarUbicacion.setVisible(false);
+        btnFijarUbicacion.setManaged(false);
     }
 
     private void configurarFiltrosYLista() {
@@ -117,6 +149,10 @@ public class MapaController implements Navegador.ControladorVista {
                 ventanaJs.setMember("java", puenteJs);
                 mapaListo = true;
                 aplicarFiltros();
+                Coordenada previa = contexto.getSesionActual().getUbicacionSimulada();
+                if (previa != null) {
+                    pintarUbicacionEnMapa(previa, contexto.getSesionActual().getPrecisionMetros());
+                }
             }
         });
         String urlMapa = Objects.requireNonNull(
@@ -147,6 +183,33 @@ public class MapaController implements Navegador.ControladorVista {
         panelLista.setManaged(mostrar);
     }
 
+    @FXML
+    private void alFijarUbicacion() {
+        if (!mapaListo) {
+            return;
+        }
+        seleccionandoUbicacion = !seleccionandoUbicacion;
+        btnFijarUbicacion.setText(seleccionandoUbicacion ? "Pincha en el mapa..." : "Fijar mi ubicación");
+        motorWeb.executeScript("activarModoUbicacion(" + seleccionandoUbicacion + ");");
+    }
+
+    // RF-15 / RNF-02: la ubicación simulada se guarda solo en SesionActual, nunca en BD
+    protected void guardarUbicacionSimulada(double latitud, double longitud) {
+        seleccionandoUbicacion = false;
+        double precision = spinnerPrecision.getValue() != null ? spinnerPrecision.getValue() : 20.0;
+        Coordenada coord = new Coordenada(latitud, longitud);
+        contexto.getSesionActual().establecerUbicacion(coord, precision);
+        btnFijarUbicacion.setText("Ubicación fijada (±" + (int) precision + " m)");
+        if (mapaListo) {
+            pintarUbicacionEnMapa(coord, precision);
+        }
+    }
+
+    private void pintarUbicacionEnMapa(Coordenada coord, double precision) {
+        motorWeb.executeScript(String.format(java.util.Locale.US,
+                "pintarUbicacionUsuario(%f, %f, %f);", coord.latitud(), coord.longitud(), precision));
+    }
+
     protected void abrirFichaLocal(long localId) {
         Optional<Local> localOpt = contexto.getLocalService().buscarPorId(localId);
         // CL-13: si el local fue desactivado, se informa y se refresca el mapa
@@ -173,6 +236,10 @@ public class MapaController implements Navegador.ControladorVista {
     public class PuenteJs {
         public void abrirFicha(long localId) {
             Platform.runLater(() -> abrirFichaLocal(localId));
+        }
+
+        public void fijarUbicacion(double latitud, double longitud) {
+            Platform.runLater(() -> guardarUbicacionSimulada(latitud, longitud));
         }
     }
 

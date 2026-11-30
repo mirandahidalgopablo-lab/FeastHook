@@ -91,6 +91,42 @@
     capaTeselas.addTo(mapa);
 
     const capaLocales = L.layerGroup().addTo(mapa);
+    const capaUbicacion = L.layerGroup().addTo(mapa);
+    let modoUbicacion = false;
+
+    function activarModoUbicacion(activo) {
+        modoUbicacion = Boolean(activo);
+        document.getElementById("mapa").style.cursor = modoUbicacion ? "crosshair" : "";
+    }
+
+    function pintarUbicacionUsuario(lat, lng, precision) {
+        capaUbicacion.clearLayers();
+        L.circle([lat, lng], {
+            radius: precision,
+            color: "#3b82f6",
+            fillColor: "#60a5fa",
+            fillOpacity: 0.22,
+            weight: 2
+        }).addTo(capaUbicacion);
+
+        L.circleMarker([lat, lng], {
+            radius: 7,
+            color: "#ffffff",
+            fillColor: "#2563eb",
+            fillOpacity: 1,
+            weight: 2
+        }).bindTooltip("Tu ubicación simulada (±" + precision + " m)").addTo(capaUbicacion);
+    }
+
+    mapa.on("click", function (e) {
+        if (!modoUbicacion) {
+            return;
+        }
+        activarModoUbicacion(false);
+        if (window.java && typeof window.java.fijarUbicacion === "function") {
+            window.java.fijarUbicacion(e.latlng.lat, e.latlng.lng);
+        }
+    });
 
     function escaparHtml(texto) {
         return String(texto)

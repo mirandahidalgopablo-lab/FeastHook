@@ -30,6 +30,7 @@ public class Main extends Application {
                 contexto.cerrar();
             }
             contexto = new AppContext();
+            contexto.getPlanificador().iniciar();
             Navegador navegador = new Navegador(ventana, contexto);
             navegador.irALogin();
         } catch (Exception e) {

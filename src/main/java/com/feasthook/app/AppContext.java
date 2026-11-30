@@ -35,6 +35,7 @@ import com.feasthook.servicio.GeocercaService;
 import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
 import com.feasthook.servicio.ParametrosConsenso;
+import com.feasthook.servicio.Planificador;
 import com.feasthook.servicio.ReporteService;
 import com.feasthook.servicio.ReputacionService;
 import com.feasthook.servicio.VotoService;
@@ -78,6 +79,7 @@ public class AppContext {
     private final ReporteService reporteService;
     private final ReputacionService reputacionService;
     private final VotoService votoService;
+    private final Planificador planificador;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -118,6 +120,9 @@ public class AppContext {
                 votoRepository, reporteRepository, localRepository, usuarioRepository,
                 geocercaService, horarioService, reporteService, reputacionService,
                 transactionManager, eventBus, configuracion, reloj);
+        this.planificador = new Planificador(
+                reporteRepository, votoRepository, localService, reporteService,
+                reputacionService, transactionManager, eventBus, configuracion, reloj);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -139,6 +144,7 @@ public class AppContext {
     }
 
     public void cerrar() {
+        planificador.detener();
         dataSourceProvider.cerrar();
     }
 
@@ -244,5 +250,9 @@ public class AppContext {
 
     public VotoService getVotoService() {
         return votoService;
+    }
+
+    public Planificador getPlanificador() {
+        return planificador;
     }
 }

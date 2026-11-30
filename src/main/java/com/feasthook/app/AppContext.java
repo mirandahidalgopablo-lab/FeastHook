@@ -30,6 +30,8 @@ import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
 import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
 import com.feasthook.servicio.AuthService;
+import com.feasthook.servicio.HorarioService;
+import com.feasthook.servicio.LocalService;
 
 import java.time.Clock;
 
@@ -61,6 +63,8 @@ public class AppContext {
 
     private final SesionActual sesionActual;
     private final AuthService authService;
+    private final HorarioService horarioService;
+    private final LocalService localService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -85,6 +89,9 @@ public class AppContext {
 
         this.sesionActual = new SesionActual();
         this.authService = new AuthService(usuarioRepository, sesionActual, reloj);
+        this.horarioService = new HorarioService(horarioRepository, configuracion, reloj.getZone());
+        this.localService = new LocalService(
+                localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -179,5 +186,13 @@ public class AppContext {
 
     public AuthService getAuthService() {
         return authService;
+    }
+
+    public HorarioService getHorarioService() {
+        return horarioService;
+    }
+
+    public LocalService getLocalService() {
+        return localService;
     }
 }

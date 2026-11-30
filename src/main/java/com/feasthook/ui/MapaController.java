@@ -3,6 +3,7 @@ package com.feasthook.ui;
 import com.feasthook.app.AppContext;
 import com.feasthook.modelo.Local;
 import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.TipoLocal;
 import com.feasthook.modelo.Usuario;
 import com.google.gson.Gson;
 import javafx.application.Platform;
@@ -12,8 +13,13 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
 import netscape.javascript.JSObject;
@@ -26,21 +32,27 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Controlador de la pantalla principal P-02 (mapa Leaflet de Sevilla).
+ * Controlador de la pantalla principal P-02 (mapa Leaflet de Sevilla y filtros RF-11).
  */
 public class MapaController implements Navegador.ControladorVista {
 
     @FXML private BorderPane contenedorPrincipal;
     @FXML private Label lblUsuario;
+    @FXML private ComboBox<OpcionTipo> comboTipo;
+    @FXML private CheckBox chkAbiertoAhora;
+    @FXML private Button btnLista;
     @FXML private Button btnFijarUbicacion;
     @FXML private Button btnVolverPanel;
     @FXML private Button btnSesion;
+    @FXML private VBox panelLista;
+    @FXML private ListView<Local> listaLocales;
     @FXML private WebView webViewMapa;
 
     private final Gson gson = new Gson();
     private AppContext contexto;
     private Navegador navegador;
     private WebEngine motorWeb;
+    private boolean mapaListo;
     // Referencia fuerte al puente para que el recolector de basura no lo elimine
     private PuenteJs puenteJs;
 
@@ -50,6 +62,7 @@ public class MapaController implements Navegador.ControladorVista {
         this.navegador = navegador;
 
         configurarBarraSuperior();
+        configurarFiltrosYLista();
         inicializarMapa();
     }
 
@@ -68,6 +81,33 @@ public class MapaController implements Navegador.ControladorVista {
         }
     }
 
+    private void configurarFiltrosYLista() {
+        comboTipo.getItems().add(new OpcionTipo("Todos los tipos", null));
+        for (TipoLocal tipo : TipoLocal.values()) {
+            comboTipo.getItems().add(new OpcionTipo(tipo.getEtiqueta(), tipo));
+        }
+        comboTipo.getSelectionModel().selectFirst();
+
+        // CL-31: lista alternativa de locales utilizable aunque el mapa no tenga conexión
+        listaLocales.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(Local item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item.getNombre() + " (" + item.getTipo().getEtiqueta() + ")");
+                }
+            }
+        });
+        listaLocales.setOnMouseClicked(ev -> {
+            Local seleccionado = listaLocales.getSelectionModel().getSelectedItem();
+            if (seleccionado != null) {
+                abrirFichaLocal(seleccionado.getId());
+            }
+        });
+    }
+
     private void inicializarMapa() {
         motorWeb = webViewMapa.getEngine();
         puenteJs = new PuenteJs();
@@ -75,13 +115,36 @@ public class MapaController implements Navegador.ControladorVista {
             if (estado == Worker.State.SUCCEEDED) {
                 JSObject ventanaJs = (JSObject) motorWeb.executeScript("window");
                 ventanaJs.setMember("java", puenteJs);
-                pintarLocales(contexto.getLocalService().listarActivos());
+                mapaListo = true;
+                aplicarFiltros();
             }
         });
         String urlMapa = Objects.requireNonNull(
                 getClass().getResource("/mapa/mapa.html"),
                 "No se encuentra /mapa/mapa.html").toExternalForm();
         motorWeb.load(urlMapa);
+    }
+
+    @FXML
+    protected void aplicarFiltros() {
+        OpcionTipo opcion = comboTipo.getValue();
+        TipoLocal tipo = opcion != null ? opcion.tipo() : null;
+        boolean soloAbiertos = chkAbiertoAhora.isSelected();
+
+        ZonedDateTime ahora = ZonedDateTime.now(contexto.getReloj());
+        List<Local> filtrados = contexto.getLocalService().filtrar(tipo, soloAbiertos, ahora);
+        listaLocales.getItems().setAll(filtrados);
+
+        if (mapaListo) {
+            pintarLocales(filtrados, ahora);
+        }
+    }
+
+    @FXML
+    private void alAlternarLista() {
+        boolean mostrar = !panelLista.isVisible();
+        panelLista.setVisible(mostrar);
+        panelLista.setManaged(mostrar);
     }
 
     protected void abrirFichaLocal(long localId) {
@@ -92,7 +155,7 @@ public class MapaController implements Navegador.ControladorVista {
             Alert alerta = new Alert(Alert.AlertType.INFORMATION, "Este local ya no está disponible.");
             alerta.setHeaderText(null);
             alerta.showAndWait();
-            pintarLocales(contexto.getLocalService().listarActivos());
+            aplicarFiltros();
             return;
         }
         try {
@@ -113,8 +176,7 @@ public class MapaController implements Navegador.ControladorVista {
         }
     }
 
-    protected void pintarLocales(List<Local> locales) {
-        ZonedDateTime ahora = ZonedDateTime.now(contexto.getReloj());
+    protected void pintarLocales(List<Local> locales, ZonedDateTime ahora) {
         List<MarcadorLocalDto> dtos = new ArrayList<>();
         for (Local local : locales) {
             boolean abierto = contexto.getLocalService().estaAbierto(local, ahora);
@@ -149,6 +211,13 @@ public class MapaController implements Navegador.ControladorVista {
     private void alCerrarSesion() {
         contexto.getAuthService().cerrarSesion();
         navegador.irALogin();
+    }
+
+    private record OpcionTipo(String etiqueta, TipoLocal tipo) {
+        @Override
+        public String toString() {
+            return etiqueta;
+        }
     }
 
     private record MarcadorLocalDto(

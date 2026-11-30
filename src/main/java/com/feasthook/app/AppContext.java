@@ -36,6 +36,7 @@ import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
 import com.feasthook.servicio.ParametrosConsenso;
 import com.feasthook.servicio.ReporteService;
+import com.feasthook.servicio.ReputacionService;
 import com.feasthook.servicio.VotoService;
 import com.feasthook.util.EventBus;
 
@@ -75,6 +76,7 @@ public class AppContext {
     private final GeocercaService geocercaService;
     private final ConsensoService consensoService;
     private final ReporteService reporteService;
+    private final ReputacionService reputacionService;
     private final VotoService votoService;
 
     public AppContext() {
@@ -110,9 +112,11 @@ public class AppContext {
                 reporteRepository, localRepository, usuarioRepository,
                 geocercaService, horarioService, consensoService,
                 transactionManager, eventBus, configuracion, reloj);
+        this.reputacionService = new ReputacionService(
+                usuarioRepository, cambioReputacionRepository, sesionActual, configuracion, reloj);
         this.votoService = new VotoService(
                 votoRepository, reporteRepository, localRepository, usuarioRepository,
-                geocercaService, horarioService, reporteService,
+                geocercaService, horarioService, reporteService, reputacionService,
                 transactionManager, eventBus, configuracion, reloj);
     }
 
@@ -232,6 +236,10 @@ public class AppContext {
 
     public ReporteService getReporteService() {
         return reporteService;
+    }
+
+    public ReputacionService getReputacionService() {
+        return reputacionService;
     }
 
     public VotoService getVotoService() {

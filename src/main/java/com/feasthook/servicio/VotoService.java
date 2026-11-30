@@ -41,6 +41,7 @@ public class VotoService {
     private final GeocercaService geocercaService;
     private final HorarioService horarioService;
     private final ReporteService reporteService;
+    private final ReputacionService reputacionService;
     private final TransactionManager transactionManager;
     private final EventBus eventBus;
     private final Clock reloj;
@@ -55,6 +56,7 @@ public class VotoService {
                        GeocercaService geocercaService,
                        HorarioService horarioService,
                        ReporteService reporteService,
+                       ReputacionService reputacionService,
                        TransactionManager transactionManager,
                        EventBus eventBus,
                        Configuracion config,
@@ -66,6 +68,7 @@ public class VotoService {
         this.geocercaService = geocercaService;
         this.horarioService = horarioService;
         this.reporteService = reporteService;
+        this.reputacionService = reputacionService;
         this.transactionManager = transactionManager;
         this.eventBus = eventBus;
         this.reloj = reloj;
@@ -171,6 +174,7 @@ public class VotoService {
         if (saldo <= saldoDescarte) {
             reporte.cambiarEstado(EstadoReporte.DESCARTADO);
             reporteRepository.actualizarEstado(reporte.getId(), EstadoReporte.DESCARTADO);
+            reputacionService.alResolver(reporte);
             return true;
         }
         return false;

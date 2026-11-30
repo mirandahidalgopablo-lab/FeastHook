@@ -29,6 +29,7 @@ import com.feasthook.persistencia.jdbc.JdbcTramoPrecioRepository;
 import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
 import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.servicio.AdminService;
 import com.feasthook.servicio.AlertaService;
 import com.feasthook.servicio.AuthService;
 import com.feasthook.servicio.ConsensoService;
@@ -88,6 +89,7 @@ public class AppContext {
     private final PromotorService promotorService;
     private final FavoritoService favoritoService;
     private final AlertaService alertaService;
+    private final AdminService adminService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -139,6 +141,8 @@ public class AppContext {
         this.promotorService = new PromotorService(
                 localRepository, horarioRepository, eventoRepository, tramoPrecioService);
         this.favoritoService = new FavoritoService(favoritoRepository, localRepository, reloj);
+        this.adminService = new AdminService(
+                localRepository, usuarioRepository, reporteRepository, reputacionService, transactionManager);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -286,5 +290,9 @@ public class AppContext {
 
     public AlertaService getAlertaService() {
         return alertaService;
+    }
+
+    public AdminService getAdminService() {
+        return adminService;
     }
 }

@@ -42,6 +42,7 @@ import com.feasthook.servicio.Planificador;
 import com.feasthook.servicio.PromotorService;
 import com.feasthook.servicio.ReporteService;
 import com.feasthook.servicio.ReputacionService;
+import com.feasthook.servicio.SimuladorNoche;
 import com.feasthook.servicio.TramoPrecioService;
 import com.feasthook.servicio.VotoService;
 import com.feasthook.util.EventBus;
@@ -90,6 +91,7 @@ public class AppContext {
     private final FavoritoService favoritoService;
     private final AlertaService alertaService;
     private final AdminService adminService;
+    private final SimuladorNoche simuladorNoche;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -143,6 +145,12 @@ public class AppContext {
         this.favoritoService = new FavoritoService(favoritoRepository, localRepository, reloj);
         this.adminService = new AdminService(
                 localRepository, usuarioRepository, reporteRepository, reputacionService, transactionManager);
+        this.simuladorNoche = new SimuladorNoche(
+                configuracion, transactionManager, eventBus, reloj.getZone(),
+                usuarioRepository, localRepository, horarioRepository, tramoPrecioRepository,
+                eventoRepository, reporteRepository, votoRepository, cambioReputacionRepository,
+                favoritoRepository, alertaRepository, notificacionRepository,
+                estadoFranjaRepository, simulacionRepository);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -294,5 +302,9 @@ public class AppContext {
 
     public AdminService getAdminService() {
         return adminService;
+    }
+
+    public SimuladorNoche getSimuladorNoche() {
+        return simuladorNoche;
     }
 }

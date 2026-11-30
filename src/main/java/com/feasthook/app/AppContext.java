@@ -29,15 +29,20 @@ import com.feasthook.persistencia.jdbc.JdbcTramoPrecioRepository;
 import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
 import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.servicio.AdminService;
+import com.feasthook.servicio.AlertaService;
 import com.feasthook.servicio.AuthService;
 import com.feasthook.servicio.ConsensoService;
+import com.feasthook.servicio.FavoritoService;
 import com.feasthook.servicio.GeocercaService;
 import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
 import com.feasthook.servicio.ParametrosConsenso;
 import com.feasthook.servicio.Planificador;
+import com.feasthook.servicio.PromotorService;
 import com.feasthook.servicio.ReporteService;
 import com.feasthook.servicio.ReputacionService;
+import com.feasthook.servicio.TramoPrecioService;
 import com.feasthook.servicio.VotoService;
 import com.feasthook.util.EventBus;
 
@@ -80,6 +85,11 @@ public class AppContext {
     private final ReputacionService reputacionService;
     private final VotoService votoService;
     private final Planificador planificador;
+    private final TramoPrecioService tramoPrecioService;
+    private final PromotorService promotorService;
+    private final FavoritoService favoritoService;
+    private final AlertaService alertaService;
+    private final AdminService adminService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -112,9 +122,12 @@ public class AppContext {
         this.consensoService = new ConsensoService(ParametrosConsenso.desde(configuracion));
         this.reputacionService = new ReputacionService(
                 usuarioRepository, cambioReputacionRepository, sesionActual, configuracion, reloj);
+        this.alertaService = new AlertaService(
+                alertaRepository, notificacionRepository, favoritoRepository, localRepository,
+                localService, transactionManager, configuracion, reloj);
         this.reporteService = new ReporteService(
                 reporteRepository, localRepository, usuarioRepository,
-                geocercaService, horarioService, consensoService, reputacionService,
+                geocercaService, horarioService, consensoService, reputacionService, alertaService,
                 transactionManager, eventBus, configuracion, reloj);
         this.votoService = new VotoService(
                 votoRepository, reporteRepository, localRepository, usuarioRepository,
@@ -123,6 +136,13 @@ public class AppContext {
         this.planificador = new Planificador(
                 reporteRepository, votoRepository, localService, reporteService,
                 reputacionService, transactionManager, eventBus, configuracion, reloj);
+        this.tramoPrecioService = new TramoPrecioService(
+                localRepository, horarioRepository, tramoPrecioRepository);
+        this.promotorService = new PromotorService(
+                localRepository, horarioRepository, eventoRepository, tramoPrecioService);
+        this.favoritoService = new FavoritoService(favoritoRepository, localRepository, reloj);
+        this.adminService = new AdminService(
+                localRepository, usuarioRepository, reporteRepository, reputacionService, transactionManager);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -254,5 +274,25 @@ public class AppContext {
 
     public Planificador getPlanificador() {
         return planificador;
+    }
+
+    public TramoPrecioService getTramoPrecioService() {
+        return tramoPrecioService;
+    }
+
+    public PromotorService getPromotorService() {
+        return promotorService;
+    }
+
+    public FavoritoService getFavoritoService() {
+        return favoritoService;
+    }
+
+    public AlertaService getAlertaService() {
+        return alertaService;
+    }
+
+    public AdminService getAdminService() {
+        return adminService;
     }
 }

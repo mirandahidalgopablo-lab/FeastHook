@@ -167,6 +167,13 @@ public class FichaLocalController {
             btnFavorito.setManaged(false);
             btnVerReportes.setVisible(false);
             btnVerReportes.setManaged(false);
+            return;
+        }
+        if (u != null) {
+            boolean fav = contexto.getFavoritoService().esFavorito(u.getId(), local.getId());
+            btnFavorito.setText(fav ? "★ Favorito" : "☆ Favorito");
+        } else {
+            btnFavorito.setText("☆ Favorito");
         }
     }
 
@@ -211,7 +218,10 @@ public class FichaLocalController {
             navegador.irALogin();
             return;
         }
-        mostrarAviso("La gestión de favoritos y alertas se activa en la Fase 5.");
+        boolean ahoraFavorito = contexto.getFavoritoService().alternar(
+                contexto.getSesionActual().getUsuario(), local.getId());
+        btnFavorito.setText(ahoraFavorito ? "★ Favorito" : "☆ Favorito");
+        mostrarAviso(ahoraFavorito ? "Local añadido a tus favoritos." : "Local quitado de tus favoritos.");
     }
 
     @FXML

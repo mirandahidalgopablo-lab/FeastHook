@@ -7,6 +7,7 @@ import com.feasthook.modelo.Reporte;
 import com.feasthook.modelo.Usuario;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 
 import java.time.ZoneId;
@@ -26,6 +27,7 @@ public class MiActividadController implements Navegador.ControladorVista {
     @FXML private Label lblReputacionActual;
     @FXML private ListView<String> listaMisReportes;
     @FXML private ListView<String> listaCambios;
+    @FXML private ListView<Local> listaFavoritos;
 
     private AppContext contexto;
     private Navegador navegador;
@@ -34,6 +36,13 @@ public class MiActividadController implements Navegador.ControladorVista {
     public void inicializar(AppContext contexto, Navegador navegador) {
         this.contexto = contexto;
         this.navegador = navegador;
+        listaFavoritos.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(Local item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.getNombre() + " (" + item.getTipo().getEtiqueta() + ")");
+            }
+        });
         cargarDatos();
     }
 
@@ -81,6 +90,19 @@ public class MiActividadController implements Navegador.ControladorVista {
         }
         if (cambios.isEmpty()) {
             listaCambios.getItems().add("Sin variaciones de reputación registradas todavía.");
+        }
+
+        List<Local> favoritos = contexto.getFavoritoService().listarFavoritos(usuario.getId());
+        listaFavoritos.getItems().setAll(favoritos);
+    }
+
+    @FXML
+    private void alQuitarFavorito() {
+        Local sel = listaFavoritos.getSelectionModel().getSelectedItem();
+        Usuario u = contexto.getSesionActual().getUsuario();
+        if (sel != null && u != null) {
+            contexto.getFavoritoService().quitar(u, sel.getId());
+            cargarDatos();
         }
     }
 

@@ -150,8 +150,7 @@ public class Planificador {
         ZonedDateTime ahoraZoned = ZonedDateTime.ofInstant(ahora, reloj.getZone());
         for (Local local : localService.listarActivos()) {
             if (localService.estaAbierto(local, ahoraZoned)) {
-                EstadoLocal estado = reporteService.calcularEstadoActual(local.getId());
-                eventBus.publicar(new EstadoLocalCambiado(local.getId(), estado));
+                reporteService.recalcularYEvaluarAlertas(local.getId());
             }
         }
     }

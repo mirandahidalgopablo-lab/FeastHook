@@ -37,6 +37,12 @@
                 <Label fx:id="lblReputacionActual" styleClass="etiqueta-campo"/>
                 <ListView fx:id="listaCambios" VBox.vgrow="ALWAYS"/>
             </VBox>
+
+            <VBox spacing="10" prefWidth="280" styleClass="tarjeta">
+                <Label text="Mis favoritos" styleClass="titulo-seccion"/>
+                <ListView fx:id="listaFavoritos" VBox.vgrow="ALWAYS"/>
+                <Button text="Quitar favorito" onAction="#alQuitarFavorito" maxWidth="Infinity" styleClass="boton-secundario"/>
+            </VBox>
         </HBox>
     </center>
 </BorderPane>

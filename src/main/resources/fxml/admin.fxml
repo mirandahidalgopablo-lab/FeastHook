@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.feasthook.ui.AdminController">
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT" styleClass="barra-superior">
+            <Label text="Panel de administración" styleClass="titulo-seccion"/>
+            <Label fx:id="lblAdmin" styleClass="subtitulo"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Simulador" onAction="#alAbrirSimulador" styleClass="boton-secundario"/>
+            <Button text="Ver mapa" onAction="#alVerMapa" styleClass="boton-primario"/>
+            <Button text="Cerrar sesión" onAction="#alCerrarSesion" styleClass="boton-secundario"/>
+        </HBox>
+    </top>
+
+    <center>
+        <VBox spacing="12">
+            <padding>
+                <Insets top="16" right="18" bottom="16" left="18"/>
+            </padding>
+
+            <Label fx:id="lblMensaje" wrapText="true" visible="false" managed="false"/>
+
+            <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+                <Tab text="Locales">
+                    <HBox spacing="16">
+                        <padding><Insets top="14" right="8" bottom="8" left="8"/></padding>
+                        <VBox spacing="8" HBox.hgrow="ALWAYS" styleClass="tarjeta">
+                            <Label text="Locales registrados" styleClass="titulo-seccion"/>
+                            <ListView fx:id="listaLocales" VBox.vgrow="ALWAYS"/>
+                        </VBox>
+                        <VBox spacing="8" prefWidth="350" styleClass="tarjeta">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <Label text="Ficha de edición" styleClass="titulo-seccion" HBox.hgrow="ALWAYS"/>
+                                <Button text="Nuevo" onAction="#alNuevoLocal" styleClass="boton-secundario"/>
+                            </HBox>
+                            <Label text="Nombre" styleClass="etiqueta-campo"/>
+                            <TextField fx:id="campoLocalNombre"/>
+                            <Label text="Tipo" styleClass="etiqueta-campo"/>
+                            <ComboBox fx:id="comboLocalTipo" maxWidth="Infinity"/>
+                            <HBox spacing="8">
+                                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                    <Label text="Latitud" styleClass="etiqueta-campo"/>
+                                    <TextField fx:id="campoLocalLat" promptText="37.3886"/>
+                                </VBox>
+                                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                    <Label text="Longitud" styleClass="etiqueta-campo"/>
+                                    <TextField fx:id="campoLocalLon" promptText="-5.9823"/>
+                                </VBox>
+                            </HBox>
+                            <Label text="Dirección" styleClass="etiqueta-campo"/>
+                            <TextField fx:id="campoLocalDireccion"/>
+                            <HBox spacing="8">
+                                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                    <Label text="Aforo legal" styleClass="etiqueta-campo"/>
+                                    <TextField fx:id="campoLocalAforo" promptText="200"/>
+                                </VBox>
+                                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                    <Label text="Promotor" styleClass="etiqueta-campo"/>
+                                    <ComboBox fx:id="comboLocalPromotor" maxWidth="Infinity"/>
+                                </VBox>
+                            </HBox>
+                            <CheckBox fx:id="chkLocalActivo" text="Local activo" selected="true"/>
+                            <Button text="Guardar local" onAction="#alGuardarLocal" maxWidth="Infinity" styleClass="boton-primario"/>
+                        </VBox>
+                    </HBox>
+                </Tab>
+
+                <Tab text="Reportes sospechosos">
+                    <VBox spacing="10" styleClass="tarjeta">
+                        <padding><Insets top="14" right="14" bottom="14" left="14"/></padding>
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <Label text="Pendientes de revisión" styleClass="titulo-seccion" HBox.hgrow="ALWAYS"/>
+                            <Button text="Actualizar" onAction="#cargarDatos" styleClass="boton-secundario"/>
+                            <Button text="Descartar seleccionado" onAction="#alDescartarReporte" styleClass="boton-primario"/>
+                        </HBox>
+                        <ListView fx:id="listaSospechosos" VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                </Tab>
+
+                <Tab text="Usuarios">
+                    <VBox spacing="10" styleClass="tarjeta">
+                        <padding><Insets top="14" right="14" bottom="14" left="14"/></padding>
+                        <ListView fx:id="listaUsuarios" VBox.vgrow="ALWAYS"/>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <TextField fx:id="campoMotivoSuspension" promptText="Motivo de suspensión (ej: spam de reportes)" HBox.hgrow="ALWAYS"/>
+                            <Button text="Suspender" onAction="#alSuspenderUsuario" styleClass="boton-primario"/>
+                            <Button text="Reactivar" onAction="#alReactivarUsuario" styleClass="boton-secundario"/>
+                        </HBox>
+                    </VBox>
+                </Tab>
+            </TabPane>
+        </VBox>
+    </center>
+</BorderPane>

@@ -148,8 +148,7 @@ public class VotoService {
         });
 
         if (resultado.cambioEstado()) {
-            EstadoLocal nuevoEstado = reporteService.calcularEstadoActual(resultado.localId());
-            eventBus.publicar(new EstadoLocalCambiado(resultado.localId(), nuevoEstado));
+            reporteService.recalcularYEvaluarAlertas(resultado.localId());
         }
         return resultado.voto();
     }

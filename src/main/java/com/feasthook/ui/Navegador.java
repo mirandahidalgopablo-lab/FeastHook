@@ -43,8 +43,11 @@ public class Navegador {
             irAMapa();
             return;
         }
-        PanelPlaceholderController ctrl = cargar("/fxml/panel_placeholder.fxml", "FeastHook · Panel");
-        ctrl.configurarParaRol(usuario.getRol());
+        if (usuario.getRol() == Rol.PROMOTOR) {
+            cargar("/fxml/promotor.fxml", "FeastHook · Panel del promotor");
+            return;
+        }
+        cargar("/fxml/admin.fxml", "FeastHook · Panel de administración");
     }
 
     private <T> T cargar(String rutaFxml, String titulo) {

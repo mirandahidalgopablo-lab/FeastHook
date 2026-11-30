@@ -35,6 +35,7 @@ import com.feasthook.servicio.GeocercaService;
 import com.feasthook.servicio.HorarioService;
 import com.feasthook.servicio.LocalService;
 import com.feasthook.servicio.ParametrosConsenso;
+import com.feasthook.servicio.ReporteService;
 
 import java.time.Clock;
 
@@ -70,6 +71,7 @@ public class AppContext {
     private final LocalService localService;
     private final GeocercaService geocercaService;
     private final ConsensoService consensoService;
+    private final ReporteService reporteService;
 
     public AppContext() {
         this.configuracion = new Configuracion();
@@ -99,6 +101,10 @@ public class AppContext {
                 localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
         this.geocercaService = new GeocercaService(configuracion);
         this.consensoService = new ConsensoService(ParametrosConsenso.desde(configuracion));
+        this.reporteService = new ReporteService(
+                reporteRepository, localRepository, usuarioRepository,
+                geocercaService, horarioService, consensoService,
+                transactionManager, configuracion, reloj);
     }
 
     private void validarParametros(Configuracion cfg) {
@@ -209,5 +215,9 @@ public class AppContext {
 
     public ConsensoService getConsensoService() {
         return consensoService;
+    }
+
+    public ReporteService getReporteService() {
+        return reporteService;
     }
 }

@@ -272,7 +272,7 @@ public class AdminController implements Navegador.ControladorVista {
 
     @FXML
     private void alAbrirSimulador() {
-        mostrarMensaje("El simulador de noche se implementa en la Fase 6.", false);
+        navegador.irASimulador();
     }
 
     @FXML

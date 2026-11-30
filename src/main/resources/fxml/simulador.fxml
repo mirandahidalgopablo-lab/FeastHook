@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.feasthook.ui.SimuladorController">
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT" styleClass="barra-superior">
+            <Label text="Simulador de noche (P-10)" styleClass="titulo-seccion"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Abrir mapa en directo" onAction="#alAbrirMapaEnDirecto" styleClass="boton-secundario"/>
+            <Button text="Volver al panel" onAction="#alVolverPanel" styleClass="boton-primario"/>
+        </HBox>
+    </top>
+
+    <center>
+        <HBox spacing="16">
+            <padding>
+                <Insets top="16" right="18" bottom="16" left="18"/>
+            </padding>
+
+            <ScrollPane fitToWidth="true" prefWidth="390" styleClass="tarjeta">
+                <VBox spacing="10">
+                    <Label text="Parámetros de la simulación" styleClass="titulo-seccion"/>
+
+                    <Label text="Locales (Ctrl/Shift para varios)" styleClass="etiqueta-campo"/>
+                    <ListView fx:id="listaLocales" prefHeight="135"/>
+
+                    <HBox spacing="8">
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Noche operativa" styleClass="etiqueta-campo"/>
+                            <DatePicker fx:id="selectorFecha" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Duración (min)" styleClass="etiqueta-campo"/>
+                            <Spinner fx:id="spinnerDuracion" maxWidth="Infinity"/>
+                        </VBox>
+                    </HBox>
+
+                    <HBox spacing="8">
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Usuarios simulados" styleClass="etiqueta-campo"/>
+                            <Spinner fx:id="spinnerUsuarios" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="% trolls" styleClass="etiqueta-campo"/>
+                            <Spinner fx:id="spinnerTrolls" maxWidth="Infinity"/>
+                        </VBox>
+                    </HBox>
+
+                    <HBox spacing="8">
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Grupos coord." styleClass="etiqueta-campo"/>
+                            <Spinner fx:id="spinnerGrupos" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Tamaño grupo" styleClass="etiqueta-campo"/>
+                            <Spinner fx:id="spinnerTamGrupo" maxWidth="Infinity"/>
+                        </VBox>
+                    </HBox>
+
+                    <Label text="Local objetivo del grupo coordinado" styleClass="etiqueta-campo"/>
+                    <ComboBox fx:id="comboObjetivo" maxWidth="Infinity"/>
+
+                    <HBox spacing="8">
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Semilla (reproducibilidad)" styleClass="etiqueta-campo"/>
+                            <TextField fx:id="campoSemilla" text="42"/>
+                        </VBox>
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Velocidad" styleClass="etiqueta-campo"/>
+                            <ComboBox fx:id="comboVelocidad" maxWidth="Infinity"/>
+                        </VBox>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+
+            <VBox spacing="12" HBox.hgrow="ALWAYS">
+                <VBox spacing="10" styleClass="tarjeta">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Button fx:id="btnIniciar" text="Iniciar simulación" onAction="#alIniciar" styleClass="boton-primario"/>
+                        <Button fx:id="btnPausar" text="Pausar" onAction="#alPausar" disable="true" styleClass="boton-secundario"/>
+                        <Button fx:id="btnDetener" text="Detener" onAction="#alDetener" disable="true" styleClass="boton-secundario"/>
+                    </HBox>
+
+                    <ProgressBar fx:id="barraProgreso" progress="0" maxWidth="Infinity"/>
+                    <Label fx:id="lblProgreso" text="Listo para simular." styleClass="subtitulo"/>
+                    <Label fx:id="lblError" wrapText="true" visible="false" managed="false"/>
+                </VBox>
+
+                <VBox spacing="8" VBox.vgrow="ALWAYS" styleClass="tarjeta">
+                    <Label text="Informe de evaluación (RF-25)" styleClass="titulo-seccion"/>
+                    <TextArea fx:id="areaInforme" editable="false" wrapText="true" prefRowCount="8"/>
+
+                    <Label text="Historial de ejecuciones (para comparar semillas)" styleClass="etiqueta-campo"/>
+                    <ListView fx:id="listaHistorial" VBox.vgrow="ALWAYS"/>
+                </VBox>
+            </VBox>
+        </HBox>
+    </center>
+</BorderPane>

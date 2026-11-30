@@ -38,6 +38,10 @@ public class Navegador {
         cargar("/fxml/mi_actividad.fxml", "FeastHook · Mi actividad");
     }
 
+    public void irASimulador() {
+        cargar("/fxml/simulador.fxml", "FeastHook · Simulador de noche");
+    }
+
     public void irSegunRol(Usuario usuario) {
         if (usuario == null || usuario.getRol() == Rol.USUARIO) {
             irAMapa();

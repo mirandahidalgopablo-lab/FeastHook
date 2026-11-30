@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="12" prefWidth="540" prefHeight="440" styleClass="tarjeta"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.feasthook.ui.AlertasController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox spacing="2" HBox.hgrow="ALWAYS">
+            <Label text="Alertas de tus favoritos" styleClass="titulo-seccion"/>
+            <Label text="Avisos automáticos por discrepancia de precio o local vacío" styleClass="subtitulo"/>
+        </VBox>
+        <Button text="Cerrar" onAction="#alCerrar" styleClass="boton-secundario"/>
+    </HBox>
+
+    <ListView fx:id="listaAlertas" VBox.vgrow="ALWAYS"/>
+    <Label fx:id="lblEstado" styleClass="subtitulo" visible="false" managed="false"/>
+</VBox>

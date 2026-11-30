@@ -29,6 +29,7 @@
             <Label fx:id="lblPrecision" text="Precisión (m):" styleClass="subtitulo"/>
             <Spinner fx:id="spinnerPrecision" prefWidth="78"/>
             <Button fx:id="btnFijarUbicacion" text="Fijar mi ubicación" onAction="#alFijarUbicacion" styleClass="boton-secundario"/>
+            <Button fx:id="btnCampana" text="🔔 0" onAction="#alAbrirAlertas" styleClass="boton-secundario"/>
             <Button fx:id="btnMiActividad" text="Mi actividad" onAction="#alIrAMiActividad" styleClass="boton-secundario"/>
             <Button fx:id="btnVolverPanel" text="Mi panel" onAction="#alVolverPanel" visible="false" managed="false" styleClass="boton-secundario"/>
             <Button fx:id="btnSesion" text="Cerrar sesión" onAction="#alCerrarSesion" styleClass="boton-secundario"/>

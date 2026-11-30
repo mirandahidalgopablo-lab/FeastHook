@@ -14,6 +14,8 @@ import javafx.concurrent.Worker;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -27,6 +29,8 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import netscape.javascript.JSObject;
 
 import java.io.IOException;
@@ -50,6 +54,7 @@ public class MapaController implements Navegador.ControladorVista {
     @FXML private Label lblPrecision;
     @FXML private Spinner<Integer> spinnerPrecision;
     @FXML private Button btnFijarUbicacion;
+    @FXML private Button btnCampana;
     @FXML private Button btnMiActividad;
     @FXML private Button btnVolverPanel;
     @FXML private Button btnSesion;
@@ -82,6 +87,7 @@ public class MapaController implements Navegador.ControladorVista {
     private void suscribirEventos() {
         oyenteEstado = evento -> Platform.runLater(() -> {
             aplicarFiltros();
+            actualizarCampana();
             if (localAbiertoId != null && localAbiertoId.equals(evento.localId())) {
                 abrirFichaLocal(evento.localId());
             }
@@ -108,6 +114,8 @@ public class MapaController implements Navegador.ControladorVista {
             lblUsuario.setText("Modo invitado");
             btnSesion.setText("Iniciar sesión");
             ocultarControlesUbicacion();
+            btnCampana.setVisible(false);
+            btnCampana.setManaged(false);
             btnMiActividad.setVisible(false);
             btnMiActividad.setManaged(false);
             return;
@@ -118,13 +126,27 @@ public class MapaController implements Navegador.ControladorVista {
         btnSesion.setText("Cerrar sesión");
         if (u.getRol() == Rol.PROMOTOR) {
             ocultarControlesUbicacion();
+            btnCampana.setVisible(false);
+            btnCampana.setManaged(false);
             btnMiActividad.setVisible(false);
             btnMiActividad.setManaged(false);
+        } else {
+            actualizarCampana();
         }
         if (u.getRol() == Rol.PROMOTOR || u.getRol() == Rol.ADMIN) {
             btnVolverPanel.setVisible(true);
             btnVolverPanel.setManaged(true);
         }
+    }
+
+    private void actualizarCampana() {
+        Usuario u = contexto.getSesionActual().getUsuario();
+        if (u == null || u.getRol() == Rol.PROMOTOR) {
+            return;
+        }
+        int noLeidas = contexto.getAlertaService().contarNoLeidas(u.getId());
+        btnCampana.setText("🔔 " + noLeidas);
+        btnCampana.getStyleClass().setAll(noLeidas > 0 ? "boton-primario" : "boton-secundario");
     }
 
     private void ocultarControlesUbicacion() {
@@ -327,6 +349,31 @@ public class MapaController implements Navegador.ControladorVista {
         }
         String json = gson.toJson(dtos);
         motorWeb.executeScript("pintarLocales(" + json + ");");
+    }
+
+    @FXML
+    private void alAbrirAlertas() {
+        try {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/fxml/alertas.fxml"), "No se encuentra /fxml/alertas.fxml"));
+            Parent raiz = loader.load();
+
+            Stage dialogo = new Stage();
+            dialogo.initModality(Modality.APPLICATION_MODAL);
+            dialogo.initOwner(btnCampana.getScene().getWindow());
+            dialogo.setTitle("Alertas de favoritos");
+
+            AlertasController ctrl = loader.getController();
+            ctrl.configurar(contexto, dialogo, this::abrirFichaLocal, this::actualizarCampana);
+
+            Scene escena = new Scene(raiz);
+            escena.getStylesheets().add(Objects.requireNonNull(
+                    getClass().getResource("/css/oscuro.css")).toExternalForm());
+            dialogo.setScene(escena);
+            dialogo.showAndWait();
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo abrir la ventana de alertas", e);
+        }
     }
 
     @FXML

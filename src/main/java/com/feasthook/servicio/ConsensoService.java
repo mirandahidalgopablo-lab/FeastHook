@@ -10,8 +10,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Motor de consenso puro (sin dependencias de repositorios) para RN-02 y RN-03.
@@ -75,6 +78,103 @@ public class ConsensoService {
             }
         }
         return pares.get(pares.size() - 1).valor();
+    }
+
+    // RN-03: desviación absoluta mediana (MAD) respecto a la mediana M
+    public double mad(List<Double> valores, double mediana) {
+        if (valores == null || valores.isEmpty()) {
+            return 0.0;
+        }
+        List<Double> desviaciones = new ArrayList<>(valores.size());
+        for (Double v : valores) {
+            desviaciones.add(Math.abs(v - mediana));
+        }
+        Collections.sort(desviaciones);
+        int n = desviaciones.size();
+        if (n % 2 == 1) {
+            return desviaciones.get(n / 2);
+        }
+        return (desviaciones.get(n / 2 - 1) + desviaciones.get(n / 2)) / 2.0;
+    }
+
+    public boolean esAnomalo(Reporte nuevo, List<Reporte> previos, Reputacion reputacionAutor, Instant ahora) {
+        return esAnomalo(nuevo, previos, Collections.emptyMap(), reputacionAutor, ahora);
+    }
+
+    /**
+     * RN-03: si hay >= nMin reportes válidos recientes de autores distintos, aplica mediana ponderada + MAD
+     * con tolerancia mínima delta (evita MAD = 0). Si hay menos de nMin, marca como SOSPECHOSO si R < umbral.
+     */
+    public boolean esAnomalo(Reporte nuevo, List<Reporte> previos, Map<Long, Reputacion> reputaciones,
+                             Reputacion reputacionAutor, Instant ahora) {
+        List<ReporteConPeso> activos = new ArrayList<>();
+        Set<Long> autoresDistintos = new HashSet<>();
+
+        if (previos != null) {
+            for (Reporte r : previos) {
+                if (!r.cuentaParaConsenso()) {
+                    continue;
+                }
+                double w = peso(r.edadMinutos(ahora));
+                if (w <= 0.0) {
+                    continue;
+                }
+                double rep = reputacionDe(r.getUsuarioId(), reputaciones);
+                activos.add(new ReporteConPeso(r, w * rep));
+                if (r.getUsuarioId() != null) {
+                    autoresDistintos.add(r.getUsuarioId());
+                }
+            }
+        }
+
+        if (autoresDistintos.size() < parametros.nMin()) {
+            return reputacionAutor != null && reputacionAutor.comoDouble() < parametros.umbralSospecha();
+        }
+
+        if (nuevo.getNivelAforo() != null && esMagnitudAnomala(
+                nuevo.getNivelAforo().doubleValue(), activos,
+                r -> r.getNivelAforo() != null ? r.getNivelAforo().doubleValue() : null,
+                parametros.toleranciaAforo())) {
+            return true;
+        }
+        if (nuevo.getColaMin() != null && esMagnitudAnomala(
+                nuevo.getColaMin().doubleValue(), activos,
+                r -> r.getColaMin() != null ? r.getColaMin().doubleValue() : null,
+                parametros.toleranciaCola())) {
+            return true;
+        }
+        if (nuevo.getPrecioEntrada() != null && esMagnitudAnomala(
+                nuevo.getPrecioEntrada().doubleValue(), activos,
+                r -> r.getPrecioEntrada() != null ? r.getPrecioEntrada().doubleValue() : null,
+                parametros.toleranciaEntrada())) {
+            return true;
+        }
+        return false;
+    }
+
+    private boolean esMagnitudAnomala(double valorNuevo, List<ReporteConPeso> activos,
+                                      Function<Reporte, Double> extractor, double toleranciaMinima) {
+        List<Double> valores = new ArrayList<>();
+        List<Double> pesos = new ArrayList<>();
+        Set<Long> autoresConDato = new HashSet<>();
+
+        for (ReporteConPeso rp : activos) {
+            Double v = extractor.apply(rp.reporte());
+            if (v != null) {
+                valores.add(v);
+                pesos.add(rp.peso());
+                if (rp.reporte().getUsuarioId() != null) {
+                    autoresConDato.add(rp.reporte().getUsuarioId());
+                }
+            }
+        }
+        if (autoresConDato.size() < parametros.nMin()) {
+            return false;
+        }
+        double mediana = medianaPonderada(valores, pesos);
+        double desviacion = mad(valores, mediana);
+        double limite = Math.max(3.0 * desviacion, toleranciaMinima);
+        return Math.abs(valorNuevo - mediana) > limite;
     }
 
     public EstadoLocal calcular(List<Reporte> reportes, Instant ahora) {

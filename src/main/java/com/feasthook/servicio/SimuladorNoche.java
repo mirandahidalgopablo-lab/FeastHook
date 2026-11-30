@@ -7,6 +7,7 @@ import com.feasthook.excepcion.OperacionNoPermitidaException;
 import com.feasthook.excepcion.ReglaNegocioException;
 import com.feasthook.modelo.Coordenada;
 import com.feasthook.modelo.EstadoCuenta;
+import com.feasthook.modelo.EstadoFranja;
 import com.feasthook.modelo.EstadoLocal;
 import com.feasthook.modelo.EstadoReporte;
 import com.feasthook.modelo.EstadoSimulacion;
@@ -190,6 +191,7 @@ public class SimuladorNoche {
         eventBus.suscribir(EstadoLocalCambiado.class, capturaEstado);
 
         int totalReportes = 0;
+        List<RegistroFranja> franjasEvaluables = new ArrayList<>();
         try {
             for (int minuto = 0; minuto < params.duracionMinutos(); minuto++) {
                 while (pausado && !detenido) {
@@ -214,6 +216,13 @@ public class SimuladorNoche {
                     totalReportes += simularPaso(
                             minuto, params, simulacion.getId(), usuarios, locales, localesAbiertos,
                             objetivoId, curvasReales, rng, reporteSim, votoSim, relojSim);
+                }
+
+                // Cada 15 minutos simulados se guarda la fotografía de cada local abierto en estado_franja
+                if ((minuto + 1) % 15 == 0 && !localesAbiertos.isEmpty()) {
+                    guardarFranjasQuinceMinutos(
+                            minuto, simulacion.getId(), localesAbiertos, curvasReales,
+                            reporteSim, relojSim.instant(), franjasEvaluables);
                 }
 
                 if (alProgresar != null) {
@@ -452,6 +461,38 @@ public class SimuladorNoche {
 
     public List<Simulacion> listarSimulaciones() {
         return simulacionRepository.listarTodas();
+    }
+
+    private void guardarFranjasQuinceMinutos(int minuto,
+                                             long simulacionId,
+                                             List<Local> localesAbiertos,
+                                             Map<Long, int[]> curvasReales,
+                                             ReporteService reporteSim,
+                                             Instant franjaInicio,
+                                             List<RegistroFranja> franjasEvaluables) {
+        transactionManager.enTransaccion(() -> {
+            for (Local l : localesAbiertos) {
+                EstadoLocal estado = reporteSim.calcularEstadoActual(l.getId());
+                estadoFranjaRepository.guardarOActualizar(new EstadoFranja(
+                        null,
+                        l.getId(),
+                        franjaInicio,
+                        estado.nivelAforo(),
+                        estado.colaMin(),
+                        estado.precioEntrada(),
+                        estado.precioCopa(),
+                        estado.fiabilidad(),
+                        estado.pesoTotal(),
+                        estado.nReportes(),
+                        simulacionId
+                ));
+                int aforoReal = curvasReales.get(l.getId())[minuto];
+                franjasEvaluables.add(new RegistroFranja(l.getId(), aforoReal, estado));
+            }
+        });
+    }
+
+    private record RegistroFranja(long localId, int aforoReal, EstadoLocal estadoConsensuado) {
     }
 
     public record ProgresoSimulacion(int minutoActual, int duracionTotal, ZonedDateTime horaSimulada, int reportesEmitidos) {

@@ -1,19 +1,15 @@
 package com.feasthook.servicio;
 
 import com.feasthook.config.Configuracion;
-import com.feasthook.excepcion.CuentaSuspendidaException;
 import com.feasthook.excepcion.DatoInvalidoException;
 import com.feasthook.excepcion.IntervaloMinimoException;
 import com.feasthook.excepcion.LocalCerradoException;
-import com.feasthook.excepcion.OperacionNoPermitidaException;
 import com.feasthook.modelo.Coordenada;
-import com.feasthook.modelo.EstadoCuenta;
 import com.feasthook.modelo.EstadoLocal;
 import com.feasthook.modelo.EstadoReporte;
 import com.feasthook.modelo.Local;
 import com.feasthook.modelo.Reporte;
 import com.feasthook.modelo.Reputacion;
-import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.Usuario;
 import com.feasthook.persistencia.LocalRepository;
 import com.feasthook.persistencia.ReporteRepository;
@@ -97,7 +93,7 @@ public class ReporteService {
     public Reporte emitir(Usuario usuario, long localId, Coordenada posicion, double precisionMetros,
                           DatosReporte datos, Long simulacionId, Boolean esMalicioso) {
         // 1. RN-01.6: validar rol y cuenta activa
-        validarUsuarioPuedeReportar(usuario);
+        ValidadorAcceso.verificarPermisoParticipacion(usuario, "emitir reportes");
 
         // 2. Validar rangos y al menos un dato (CL-01, CL-02, E-06)
         validarDatos(datos);
@@ -280,18 +276,6 @@ public class ReporteService {
             }
         }
         return mapa;
-    }
-
-    private void validarUsuarioPuedeReportar(Usuario usuario) {
-        if (usuario == null) {
-            throw new OperacionNoPermitidaException("Debes iniciar sesión para emitir un reporte");
-        }
-        if (usuario.getEstado() == EstadoCuenta.SUSPENDIDA) {
-            throw new CuentaSuspendidaException(usuario.getMotivoSuspension());
-        }
-        if (usuario.getRol() == Rol.PROMOTOR || !usuario.puedeReportar()) {
-            throw new OperacionNoPermitidaException("Tu cuenta no tiene permiso para emitir reportes");
-        }
     }
 
     private void validarDatos(DatosReporte datos) {

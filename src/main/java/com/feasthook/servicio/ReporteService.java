@@ -19,6 +19,8 @@ import com.feasthook.persistencia.LocalRepository;
 import com.feasthook.persistencia.ReporteRepository;
 import com.feasthook.persistencia.UsuarioRepository;
 import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.util.EstadoLocalCambiado;
+import com.feasthook.util.EventBus;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -48,6 +50,7 @@ public class ReporteService {
     private final HorarioService horarioService;
     private final ConsensoService consensoService;
     private final TransactionManager transactionManager;
+    private final EventBus eventBus;
     private final Clock reloj;
     private final int intervaloMin;
     private final int tMaxMin;
@@ -59,6 +62,7 @@ public class ReporteService {
                           HorarioService horarioService,
                           ConsensoService consensoService,
                           TransactionManager transactionManager,
+                          EventBus eventBus,
                           Configuracion config,
                           Clock reloj) {
         this.reporteRepository = reporteRepository;
@@ -68,6 +72,7 @@ public class ReporteService {
         this.horarioService = horarioService;
         this.consensoService = consensoService;
         this.transactionManager = transactionManager;
+        this.eventBus = eventBus;
         this.reloj = reloj;
         this.intervaloMin = config.entero("reporte.intervaloMin");
         this.tMaxMin = config.entero("consenso.tMaxMin");
@@ -125,7 +130,7 @@ public class ReporteService {
         LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);
         Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);
 
-        return transactionManager.enTransaccion(() -> {
+        Reporte guardado = transactionManager.enTransaccion(() -> {
             List<Reporte> recientes = reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);
             Map<Long, Reputacion> reputaciones = cargarReputaciones(recientes);
 
@@ -152,6 +157,13 @@ public class ReporteService {
 
             return reporteRepository.guardar(candidato);
         });
+
+        // FA-02: si es VALIDO, recalculamos el estado y avisamos al mapa
+        if (guardado.getEstado() == EstadoReporte.VALIDO) {
+            EstadoLocal nuevoEstado = calcularEstadoActual(localId);
+            eventBus.publicar(new EstadoLocalCambiado(localId, nuevoEstado));
+        }
+        return guardado;
     }
 
     public EstadoLocal calcularEstadoActual(long localId) {

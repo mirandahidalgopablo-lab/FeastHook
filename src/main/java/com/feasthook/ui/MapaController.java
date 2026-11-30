@@ -2,10 +2,12 @@ package com.feasthook.ui;
 
 import com.feasthook.app.AppContext;
 import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.EstadoLocal;
 import com.feasthook.modelo.Local;
 import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.TipoLocal;
 import com.feasthook.modelo.Usuario;
+import com.feasthook.util.EstadoLocalCambiado;
 import com.google.gson.Gson;
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
@@ -33,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Controlador de la pantalla principal P-02 (mapa Leaflet de Sevilla y filtros RF-11).
@@ -59,6 +62,8 @@ public class MapaController implements Navegador.ControladorVista {
     private WebEngine motorWeb;
     private boolean mapaListo;
     private boolean seleccionandoUbicacion;
+    private Long localAbiertoId;
+    private Consumer<EstadoLocalCambiado> oyenteEstado;
     // Referencia fuerte al puente para que el recolector de basura no lo elimine
     private PuenteJs puenteJs;
 
@@ -70,6 +75,17 @@ public class MapaController implements Navegador.ControladorVista {
         configurarBarraSuperior();
         configurarFiltrosYLista();
         inicializarMapa();
+        suscribirEventos();
+    }
+
+    private void suscribirEventos() {
+        oyenteEstado = evento -> Platform.runLater(() -> {
+            aplicarFiltros();
+            if (localAbiertoId != null && localAbiertoId.equals(evento.localId())) {
+                abrirFichaLocal(evento.localId());
+            }
+        });
+        contexto.getEventBus().suscribir(EstadoLocalCambiado.class, oyenteEstado);
     }
 
     private void configurarBarraSuperior() {
@@ -226,7 +242,11 @@ public class MapaController implements Navegador.ControladorVista {
                     getClass().getResource("/fxml/ficha.fxml"), "No se encuentra /fxml/ficha.fxml"));
             Node panel = loader.load();
             FichaLocalController fichaCtrl = loader.getController();
-            fichaCtrl.cargar(contexto, navegador, localOpt.get(), () -> contenedorPrincipal.setRight(null));
+            localAbiertoId = localId;
+            fichaCtrl.cargar(contexto, navegador, localOpt.get(), () -> {
+                localAbiertoId = null;
+                contenedorPrincipal.setRight(null);
+            });
             contenedorPrincipal.setRight(panel);
         } catch (IOException e) {
             throw new IllegalStateException("No se pudo abrir la ficha del local", e);
@@ -247,10 +267,44 @@ public class MapaController implements Navegador.ControladorVista {
         List<MarcadorLocalDto> dtos = new ArrayList<>();
         for (Local local : locales) {
             boolean abierto = contexto.getLocalService().estaAbierto(local, ahora);
-            // RNF-09: color, icono y texto en cada marcador
-            String texto = abierto ? "Sin datos" : "Cerrado";
-            String icono = abierto ? "?" : "✕";
-            String color = abierto ? "#64748b" : "#475569";
+            String texto;
+            String icono;
+            String color;
+            if (!abierto) {
+                texto = "Cerrado";
+                icono = "✕";
+                color = "#475569";
+            } else {
+                EstadoLocal estado = contexto.getReporteService().calcularEstadoActual(local.getId());
+                if (!estado.suficiente()) {
+                    texto = "Sin datos";
+                    icono = "?";
+                    color = "#64748b";
+                } else if (estado.nivelAforo() == null) {
+                    texto = "Con datos";
+                    icono = "i";
+                    color = "#3b82f6";
+                } else {
+                    int nivel = estado.nivelAforo();
+                    if (nivel <= 2) {
+                        texto = nivel + "/5 Tranquilo";
+                        icono = "●";
+                        color = "#16a34a";
+                    } else if (nivel == 3) {
+                        texto = "3/5 Animado";
+                        icono = "◐";
+                        color = "#ca8a04";
+                    } else if (nivel == 4) {
+                        texto = "4/5 Lleno";
+                        icono = "◕";
+                        color = "#ea580c";
+                    } else {
+                        texto = "5/5 A tope";
+                        icono = "!";
+                        color = "#dc2626";
+                    }
+                }
+            }
             dtos.add(new MarcadorLocalDto(
                     local.getId(),
                     local.getNombre(),
@@ -270,14 +324,22 @@ public class MapaController implements Navegador.ControladorVista {
 
     @FXML
     private void alVolverPanel() {
+        desuscribirEventos();
         Usuario u = contexto.getSesionActual().getUsuario();
         navegador.irSegunRol(u);
     }
 
     @FXML
     private void alCerrarSesion() {
+        desuscribirEventos();
         contexto.getAuthService().cerrarSesion();
         navegador.irALogin();
+    }
+
+    private void desuscribirEventos() {
+        if (oyenteEstado != null) {
+            contexto.getEventBus().desuscribir(EstadoLocalCambiado.class, oyenteEstado);
+        }
     }
 
     private record OpcionTipo(String etiqueta, TipoLocal tipo) {

@@ -212,7 +212,10 @@ public class MapaController implements Navegador.ControladorVista {
         TipoLocal tipo = opcion != null ? opcion.tipo() : null;
         boolean soloAbiertos = chkAbiertoAhora.isSelected();
 
-        ZonedDateTime ahora = ZonedDateTime.now(contexto.getReloj());
+        ZonedDateTime ahora = contexto.getSimuladorNoche().isEnEjecucion()
+                && contexto.getSimuladorNoche().getRelojActivo() != null
+                ? contexto.getSimuladorNoche().getRelojActivo().ahoraZoned()
+                : ZonedDateTime.now(contexto.getReloj());
         List<Local> filtrados = contexto.getLocalService().filtrar(tipo, soloAbiertos, ahora);
         listaLocales.getItems().setAll(filtrados);
 
@@ -304,7 +307,10 @@ public class MapaController implements Navegador.ControladorVista {
                 icono = "✕";
                 color = "#475569";
             } else {
-                EstadoLocal estado = contexto.getReporteService().calcularEstadoActual(local.getId());
+                EstadoLocal estado = contexto.getSimuladorNoche().isEnEjecucion()
+                        ? contexto.getSimuladorNoche().getEstadosEnVivo()
+                                .getOrDefault(local.getId(), EstadoLocal.sinDatos(0, 0))
+                        : contexto.getReporteService().calcularEstadoActual(local.getId());
                 if (!estado.suficiente()) {
                     texto = "Sin datos";
                     icono = "?";

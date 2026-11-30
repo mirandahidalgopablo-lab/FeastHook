@@ -55,7 +55,10 @@ public class FichaLocalController {
         this.local = local;
         this.alCerrarCallback = alCerrarCallback;
 
-        ZonedDateTime ahora = ZonedDateTime.now(contexto.getReloj());
+        ZonedDateTime ahora = contexto.getSimuladorNoche().isEnEjecucion()
+                && contexto.getSimuladorNoche().getRelojActivo() != null
+                ? contexto.getSimuladorNoche().getRelojActivo().ahoraZoned()
+                : ZonedDateTime.now(contexto.getReloj());
 
         lblNombre.setText(local.getNombre());
         lblTipoYAforo.setText(local.getTipo().getEtiqueta() + " · Aforo legal: " + local.getAforoLegal());
@@ -117,7 +120,10 @@ public class FichaLocalController {
     }
 
     private void actualizarConsenso(boolean abierto) {
-        EstadoLocal estado = contexto.getReporteService().calcularEstadoActual(local.getId());
+        EstadoLocal estado = contexto.getSimuladorNoche().isEnEjecucion()
+                ? contexto.getSimuladorNoche().getEstadosEnVivo()
+                        .getOrDefault(local.getId(), EstadoLocal.sinDatos(0, 0))
+                : contexto.getReporteService().calcularEstadoActual(local.getId());
         if (!estado.suficiente()) {
             lblConsenso.setText("Sin datos suficientes");
             return;

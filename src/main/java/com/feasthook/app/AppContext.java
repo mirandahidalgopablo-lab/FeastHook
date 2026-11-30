@@ -108,12 +108,12 @@ public class AppContext {
                 localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
         this.geocercaService = new GeocercaService(configuracion);
         this.consensoService = new ConsensoService(ParametrosConsenso.desde(configuracion));
-        this.reporteService = new ReporteService(
-                reporteRepository, localRepository, usuarioRepository,
-                geocercaService, horarioService, consensoService,
-                transactionManager, eventBus, configuracion, reloj);
         this.reputacionService = new ReputacionService(
                 usuarioRepository, cambioReputacionRepository, sesionActual, configuracion, reloj);
+        this.reporteService = new ReporteService(
+                reporteRepository, localRepository, usuarioRepository,
+                geocercaService, horarioService, consensoService, reputacionService,
+                transactionManager, eventBus, configuracion, reloj);
         this.votoService = new VotoService(
                 votoRepository, reporteRepository, localRepository, usuarioRepository,
                 geocercaService, horarioService, reporteService, reputacionService,

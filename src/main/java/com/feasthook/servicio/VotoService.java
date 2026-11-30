@@ -23,11 +23,13 @@ import com.feasthook.persistencia.jdbc.TransactionManager;
 import com.feasthook.util.EstadoLocalCambiado;
 import com.feasthook.util.EventBus;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Emisión y validación de votos sobre reportes recientes (RN-04.3 a RN-04.5, CU-06, RNF-07).
@@ -48,6 +50,8 @@ public class VotoService {
     private final int tMaxMin;
     private final double saldoDescarte;
     private final int maxPorNoche;
+    private final int corroboracionMin;
+    private final int corroboracionUsuarios;
 
     public VotoService(VotoRepository votoRepository,
                        ReporteRepository reporteRepository,
@@ -75,6 +79,8 @@ public class VotoService {
         this.tMaxMin = config.entero("consenso.tMaxMin");
         this.saldoDescarte = config.decimal("voto.saldoDescarte");
         this.maxPorNoche = config.entero("voto.maxPorNoche");
+        this.corroboracionMin = config.entero("consenso.corroboracionMin");
+        this.corroboracionUsuarios = config.entero("consenso.corroboracionUsuarios");
     }
 
     /**
@@ -166,16 +172,33 @@ public class VotoService {
     }
 
     private boolean evaluarCambioEstadoPorVotos(Reporte reporte) {
-        if (reporte.getEstado() != EstadoReporte.VALIDO) {
+        if (reporte.getEstado() == EstadoReporte.VALIDO) {
+            double saldo = calcularSaldo(reporte.getId());
+            // RN-04.4: un reporte VALIDO con saldo ponderado <= -2.0 pasa a DESCARTADO
+            if (saldo <= saldoDescarte) {
+                reporte.cambiarEstado(EstadoReporte.DESCARTADO);
+                reporteRepository.actualizarEstado(reporte.getId(), EstadoReporte.DESCARTADO);
+                reputacionService.alResolver(reporte);
+                return true;
+            }
             return false;
         }
-        double saldo = calcularSaldo(reporte.getId());
-        // RN-04.4: un reporte VALIDO con saldo ponderado <= -2.0 pasa a DESCARTADO
-        if (saldo <= saldoDescarte) {
-            reporte.cambiarEstado(EstadoReporte.DESCARTADO);
-            reporteRepository.actualizarEstado(reporte.getId(), EstadoReporte.DESCARTADO);
-            reputacionService.alResolver(reporte);
-            return true;
+
+        // CU-06 / RN-03.3: un reporte SOSPECHOSO con 2 confirmaciones dentro de 20 min pasa a CONSENSUADO
+        if (reporte.getEstado() == EstadoReporte.SOSPECHOSO) {
+            Instant finVentana = reporte.getInstante().plus(corroboracionMin, ChronoUnit.MINUTES);
+            Set<Long> confirmadores = new HashSet<>();
+            for (Voto v : votoRepository.votosDelReporte(reporte.getId())) {
+                if (v.isConfirma() && !v.getInstante().isAfter(finVentana)) {
+                    confirmadores.add(v.getUsuarioId());
+                }
+            }
+            if (confirmadores.size() >= corroboracionUsuarios) {
+                reporte.cambiarEstado(EstadoReporte.CONSENSUADO);
+                reporteRepository.actualizarEstado(reporte.getId(), EstadoReporte.CONSENSUADO);
+                reputacionService.alResolver(reporte);
+                return true;
+            }
         }
         return false;
     }

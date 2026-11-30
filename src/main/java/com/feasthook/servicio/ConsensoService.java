@@ -177,6 +177,44 @@ public class ConsensoService {
         return Math.abs(valorNuevo - mediana) > limite;
     }
 
+    /**
+     * RN-03.3: comprueba si dos reportes comparten al menos una magnitud
+     * y todas las magnitudes compartidas están dentro de la tolerancia δ.
+     */
+    public boolean dentroDeTolerancia(Reporte a, Reporte b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        boolean algunaCompartida = false;
+        if (a.getNivelAforo() != null && b.getNivelAforo() != null) {
+            algunaCompartida = true;
+            if (Math.abs(a.getNivelAforo() - b.getNivelAforo()) > parametros.toleranciaAforo()) {
+                return false;
+            }
+        }
+        if (a.getColaMin() != null && b.getColaMin() != null) {
+            algunaCompartida = true;
+            if (Math.abs(a.getColaMin() - b.getColaMin()) > parametros.toleranciaCola()) {
+                return false;
+            }
+        }
+        if (a.getPrecioEntrada() != null && b.getPrecioEntrada() != null) {
+            algunaCompartida = true;
+            double diff = Math.abs(a.getPrecioEntrada().doubleValue() - b.getPrecioEntrada().doubleValue());
+            if (diff > parametros.toleranciaEntrada()) {
+                return false;
+            }
+        }
+        if (a.getPrecioCopa() != null && b.getPrecioCopa() != null) {
+            algunaCompartida = true;
+            double diff = Math.abs(a.getPrecioCopa().doubleValue() - b.getPrecioCopa().doubleValue());
+            if (diff > parametros.toleranciaEntrada()) {
+                return false;
+            }
+        }
+        return algunaCompartida;
+    }
+
     public EstadoLocal calcular(List<Reporte> reportes, Instant ahora) {
         return calcular(reportes, Collections.emptyMap(), ahora);
     }

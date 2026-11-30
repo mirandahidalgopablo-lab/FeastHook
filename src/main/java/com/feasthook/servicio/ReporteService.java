@@ -30,9 +30,11 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Emisión de reportes con todas las validaciones de RN-01, detección RN-03
@@ -49,11 +51,14 @@ public class ReporteService {
     private final GeocercaService geocercaService;
     private final HorarioService horarioService;
     private final ConsensoService consensoService;
+    private final ReputacionService reputacionService;
     private final TransactionManager transactionManager;
     private final EventBus eventBus;
     private final Clock reloj;
     private final int intervaloMin;
     private final int tMaxMin;
+    private final int corroboracionMin;
+    private final int corroboracionUsuarios;
 
     public ReporteService(ReporteRepository reporteRepository,
                           LocalRepository localRepository,
@@ -61,6 +66,7 @@ public class ReporteService {
                           GeocercaService geocercaService,
                           HorarioService horarioService,
                           ConsensoService consensoService,
+                          ReputacionService reputacionService,
                           TransactionManager transactionManager,
                           EventBus eventBus,
                           Configuracion config,
@@ -71,11 +77,14 @@ public class ReporteService {
         this.geocercaService = geocercaService;
         this.horarioService = horarioService;
         this.consensoService = consensoService;
+        this.reputacionService = reputacionService;
         this.transactionManager = transactionManager;
         this.eventBus = eventBus;
         this.reloj = reloj;
         this.intervaloMin = config.entero("reporte.intervaloMin");
         this.tMaxMin = config.entero("consenso.tMaxMin");
+        this.corroboracionMin = config.entero("consenso.corroboracionMin");
+        this.corroboracionUsuarios = config.entero("consenso.corroboracionUsuarios");
     }
 
     public Reporte emitir(Usuario usuario, long localId, Coordenada posicion, double precisionMetros, DatosReporte datos) {
@@ -130,7 +139,7 @@ public class ReporteService {
         LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);
         Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);
 
-        Reporte guardado = transactionManager.enTransaccion(() -> {
+        ResultadoEmision resultado = transactionManager.enTransaccion(() -> {
             List<Reporte> recientes = reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);
             Map<Long, Reputacion> reputaciones = cargarReputaciones(recientes);
 
@@ -155,15 +164,74 @@ public class ReporteService {
                     candidato, recientes, reputaciones, usuario.getReputacion(), ahora);
             candidato.cambiarEstado(anomalo ? EstadoReporte.SOSPECHOSO : EstadoReporte.VALIDO);
 
-            return reporteRepository.guardar(candidato);
+            Reporte guardado = reporteRepository.guardar(candidato);
+            boolean huboCorroboracion = corroborarSospechosos(ahora, recientes, guardado);
+            return new ResultadoEmision(guardado, huboCorroboracion);
         });
 
-        // FA-02: si es VALIDO, recalculamos el estado y avisamos al mapa
-        if (guardado.getEstado() == EstadoReporte.VALIDO) {
+        // FA-02: si es VALIDO o se corroboró un sospechoso, recalculamos el estado y avisamos al mapa
+        if (resultado.guardado().getEstado() == EstadoReporte.VALIDO || resultado.huboCorroboracion()) {
             EstadoLocal nuevoEstado = calcularEstadoActual(localId);
             eventBus.publicar(new EstadoLocalCambiado(localId, nuevoEstado));
         }
-        return guardado;
+        return resultado.guardado();
+    }
+
+    /**
+     * RN-03.3: revisa los SOSPECHOSO de los últimos 20 min del local; si al menos 2 usuarios
+     * distintos los corroboran con reportes dentro de δ, pasan a CONSENSUADO en la misma transacción.
+     */
+    private boolean corroborarSospechosos(Instant ahora, List<Reporte> recientes, Reporte nuevo) {
+        if (nuevo.getEstado() != EstadoReporte.VALIDO) {
+            return false;
+        }
+        Instant limiteVentana = ahora.minus(corroboracionMin, ChronoUnit.MINUTES);
+        boolean algunoCorroborado = false;
+
+        for (Reporte sospechoso : recientes) {
+            if (sospechoso.getEstado() != EstadoReporte.SOSPECHOSO) {
+                continue;
+            }
+            if (sospechoso.getInstante().isBefore(limiteVentana)) {
+                continue;
+            }
+            if (!consensoService.dentroDeTolerancia(sospechoso, nuevo)) {
+                continue;
+            }
+
+            Set<Long> corroboradores = new HashSet<>();
+            if (!nuevo.getUsuarioId().equals(sospechoso.getUsuarioId())) {
+                corroboradores.add(nuevo.getUsuarioId());
+            }
+            for (Reporte otro : recientes) {
+                if (otro.getId().equals(sospechoso.getId())
+                        || otro.getEstado() == EstadoReporte.DESCARTADO
+                        || otro.getUsuarioId().equals(sospechoso.getUsuarioId())) {
+                    continue;
+                }
+                Instant finVentanaSospechoso = sospechoso.getInstante().plus(corroboracionMin, ChronoUnit.MINUTES);
+                if (!otro.getInstante().isBefore(sospechoso.getInstante())
+                        && !otro.getInstante().isAfter(finVentanaSospechoso)
+                        && consensoService.dentroDeTolerancia(sospechoso, otro)) {
+                    corroboradores.add(otro.getUsuarioId());
+                }
+            }
+
+            if (corroboradores.size() >= corroboracionUsuarios) {
+                Optional<Reporte> bloqueadoOpt = reporteRepository.bloquearParaResolver(sospechoso.getId());
+                if (bloqueadoOpt.isPresent() && bloqueadoOpt.get().getEstado() == EstadoReporte.SOSPECHOSO) {
+                    Reporte bloqueado = bloqueadoOpt.get();
+                    bloqueado.cambiarEstado(EstadoReporte.CONSENSUADO);
+                    reporteRepository.actualizarEstado(bloqueado.getId(), EstadoReporte.CONSENSUADO);
+                    reputacionService.alResolver(bloqueado);
+                    algunoCorroborado = true;
+                }
+            }
+        }
+        return algunoCorroborado;
+    }
+
+    private record ResultadoEmision(Reporte guardado, boolean huboCorroboracion) {
     }
 
     public EstadoLocal calcularEstadoActual(long localId) {

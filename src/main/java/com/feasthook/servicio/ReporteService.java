@@ -175,6 +175,17 @@ public class ReporteService {
         return consensoService.calcular(recientes, reputaciones, ahora);
     }
 
+    public List<Reporte> recientesDeLocalEnNoche(long localId) {
+        Instant ahora = reloj.instant();
+        LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);
+        Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);
+        return reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);
+    }
+
+    public List<Reporte> listarDeUsuario(long usuarioId) {
+        return reporteRepository.listarPorUsuario(usuarioId);
+    }
+
     private Map<Long, Reputacion> cargarReputaciones(List<Reporte> reportes) {
         Map<Long, Reputacion> mapa = new HashMap<>();
         for (Reporte r : reportes) {

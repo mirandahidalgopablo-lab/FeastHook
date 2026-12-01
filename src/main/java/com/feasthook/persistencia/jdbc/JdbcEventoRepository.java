@@ -12,15 +12,16 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 public class JdbcEventoRepository implements EventoRepository {
 
     private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
 
     public JdbcEventoRepository(TransactionManager tm) {
         this.tm = tm;
+        this.jdbcSupport = new JdbcSupport(tm);
     }
 
     @Override
@@ -87,35 +88,17 @@ public class JdbcEventoRepository implements EventoRepository {
         }
     }
 
-    private List<EventoNoche> consultar(String sql, ParametrosSetter setter) {
-        List<EventoNoche> resultado = new ArrayList<>();
-        Connection con = null;
-        try {
-            con = tm.conexionActual();
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                setter.aplicar(ps);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        resultado.add(new EventoNoche(
-                                rs.getLong("id"),
-                                rs.getLong("local_id"),
-                                rs.getDate("noche_operativa").toLocalDate(),
-                                rs.getString("titulo"),
-                                rs.getString("descripcion")
-                        ));
-                    }
-                }
-            }
-            return resultado;
-        } catch (SQLException e) {
-            throw new PersistenciaException("Error al consultar eventos", e);
-        } finally {
-            tm.liberarConexion(con);
-        }
+    private List<EventoNoche> consultar(String sql, JdbcSupport.ParametrosSetter setter) {
+        return jdbcSupport.consultarLista(sql, setter, this::mapear, "Error al consultar eventos");
     }
 
-    @FunctionalInterface
-    private interface ParametrosSetter {
-        void aplicar(PreparedStatement ps) throws SQLException;
+    private EventoNoche mapear(ResultSet rs) throws SQLException {
+        return new EventoNoche(
+                rs.getLong("id"),
+                rs.getLong("local_id"),
+                rs.getDate("noche_operativa").toLocalDate(),
+                rs.getString("titulo"),
+                rs.getString("descripcion")
+        );
     }
 }

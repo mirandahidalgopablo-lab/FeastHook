@@ -12,7 +12,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,9 +21,11 @@ public class JdbcLocalRepository implements LocalRepository {
             "id, nombre, tipo, latitud, longitud, direccion, aforo_legal, activo, promotor_id";
 
     private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
 
     public JdbcLocalRepository(TransactionManager tm) {
         this.tm = tm;
+        this.jdbcSupport = new JdbcSupport(tm);
     }
 
     @Override
@@ -124,25 +125,8 @@ public class JdbcLocalRepository implements LocalRepository {
         }
     }
 
-    private List<Local> consultar(String sql, ParametrosSetter setter) {
-        List<Local> resultado = new ArrayList<>();
-        Connection con = null;
-        try {
-            con = tm.conexionActual();
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                setter.aplicar(ps);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        resultado.add(mapear(rs));
-                    }
-                }
-            }
-            return resultado;
-        } catch (SQLException e) {
-            throw new PersistenciaException("Error al consultar locales", e);
-        } finally {
-            tm.liberarConexion(con);
-        }
+    private List<Local> consultar(String sql, JdbcSupport.ParametrosSetter setter) {
+        return jdbcSupport.consultarLista(sql, setter, this::mapear, "Error al consultar locales");
     }
 
     private Local mapear(ResultSet rs) throws SQLException {
@@ -159,10 +143,5 @@ public class JdbcLocalRepository implements LocalRepository {
                 rs.getBoolean("activo"),
                 promotorId
         );
-    }
-
-    @FunctionalInterface
-    private interface ParametrosSetter {
-        void aplicar(PreparedStatement ps) throws SQLException;
     }
 }

@@ -16,9 +16,6 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,9 +26,11 @@ public class JdbcUsuarioRepository implements UsuarioRepository {
                     + "motivo_suspension, es_simulado, perfil_simulado, fecha_alta";
 
     private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
 
     public JdbcUsuarioRepository(TransactionManager tm) {
         this.tm = tm;
+        this.jdbcSupport = new JdbcSupport(tm);
     }
 
     @Override
@@ -140,7 +139,7 @@ public class JdbcUsuarioRepository implements UsuarioRepository {
                 }
                 Instant fecha = u.getFechaAlta() != null ? u.getFechaAlta() : Instant.now();
                 u.setFechaAlta(fecha);
-                ps.setTimestamp(10, Timestamp.valueOf(LocalDateTime.ofInstant(fecha, ZoneOffset.UTC)));
+                ps.setTimestamp(10, JdbcSupport.aUtc(fecha));
                 ps.executeUpdate();
 
                 try (ResultSet claves = ps.getGeneratedKeys()) {
@@ -186,37 +185,19 @@ public class JdbcUsuarioRepository implements UsuarioRepository {
         }
     }
 
-    private Optional<Usuario> buscarUno(String sql, ParametrosSetter setter) {
-        List<Usuario> lista = listarVarios(sql, setter);
-        return lista.isEmpty() ? Optional.empty() : Optional.of(lista.get(0));
+    private Optional<Usuario> buscarUno(String sql, JdbcSupport.ParametrosSetter setter) {
+        return jdbcSupport.buscarUno(sql, setter, this::mapear, "Error al consultar usuarios");
     }
 
-    private List<Usuario> listarVarios(String sql, ParametrosSetter setter) {
-        List<Usuario> resultado = new ArrayList<>();
-        Connection con = null;
-        try {
-            con = tm.conexionActual();
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                setter.aplicar(ps);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        resultado.add(mapear(rs));
-                    }
-                }
-            }
-            return resultado;
-        } catch (SQLException e) {
-            throw new PersistenciaException("Error al consultar usuarios", e);
-        } finally {
-            tm.liberarConexion(con);
-        }
+    private List<Usuario> listarVarios(String sql, JdbcSupport.ParametrosSetter setter) {
+        return jdbcSupport.consultarLista(sql, setter, this::mapear, "Error al consultar usuarios");
     }
 
     private Usuario mapear(ResultSet rs) throws SQLException {
         String perfilStr = rs.getString("perfil_simulado");
         PerfilSimulado perfil = perfilStr != null ? PerfilSimulado.valueOf(perfilStr) : null;
         Timestamp fechaTs = rs.getTimestamp("fecha_alta");
-        Instant fechaAlta = fechaTs != null ? fechaTs.toLocalDateTime().toInstant(ZoneOffset.UTC) : null;
+        Instant fechaAlta = fechaTs != null ? JdbcSupport.desdeUtc(fechaTs) : null;
 
         return new Usuario(
                 rs.getLong("id"),
@@ -231,10 +212,5 @@ public class JdbcUsuarioRepository implements UsuarioRepository {
                 perfil,
                 fechaAlta
         );
-    }
-
-    @FunctionalInterface
-    private interface ParametrosSetter {
-        void aplicar(PreparedStatement ps) throws SQLException;
     }
 }

@@ -13,19 +13,22 @@
 
 <StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="com.feasthook.ui.LoginController">
-    <VBox alignment="CENTER" maxWidth="420" spacing="16" styleClass="tarjeta">
+    <VBox alignment="CENTER" maxWidth="450" maxHeight="-Infinity" spacing="16" styleClass="tarjeta">
         <padding>
-            <Insets top="28" right="28" bottom="28" left="28"/>
+            <Insets top="30" right="30" bottom="30" left="30"/>
         </padding>
 
-        <Label text="FeastHook" styleClass="titulo"/>
-        <Label text="Ambiente en tiempo real de los locales de Sevilla" styleClass="subtitulo" wrapText="true"/>
+        <VBox alignment="CENTER" spacing="4">
+            <Label text="SEVILLA · VIDA NOCTURNA" styleClass="aviso-label"/>
+            <Label text="FeastHook" styleClass="titulo"/>
+            <Label text="Consulta aforo, colas y precios en tiempo real" styleClass="subtitulo" wrapText="true"/>
+        </VBox>
 
         <TabPane fx:id="pestanas" tabClosingPolicy="UNAVAILABLE">
             <Tab text="Iniciar sesión">
-                <VBox spacing="10">
+                <VBox spacing="11">
                     <padding>
-                        <Insets top="14" right="4" bottom="4" left="4"/>
+                        <Insets top="16" right="4" bottom="4" left="4"/>
                     </padding>
                     <Label text="Correo electrónico" styleClass="etiqueta-campo"/>
                     <TextField fx:id="campoLoginEmail" promptText="pablo@feasthook.es"/>
@@ -40,7 +43,7 @@
             <Tab text="Crear cuenta">
                 <VBox spacing="10">
                     <padding>
-                        <Insets top="14" right="4" bottom="4" left="4"/>
+                        <Insets top="16" right="4" bottom="4" left="4"/>
                     </padding>
                     <Label text="Alias público" styleClass="etiqueta-campo"/>
                     <TextField fx:id="campoRegAlias" promptText="Mínimo 3 caracteres"/>
@@ -63,6 +66,13 @@
 
         <Separator/>
 
-        <Button text="Entrar como invitado" onAction="#alEntrarInvitado" maxWidth="Infinity" styleClass="boton-secundario"/>
+        <VBox spacing="8" maxWidth="Infinity">
+            <Button text="Entrar en Modo Prueba (locales abiertos)" onAction="#alEntrarModoPrueba"
+                    maxWidth="Infinity" styleClass="boton-prueba"/>
+            <Button text="Entrar como invitado" onAction="#alEntrarInvitado"
+                    maxWidth="Infinity" styleClass="boton-secundario"/>
+            <Label text="Modo Prueba inicia sesión con pablo@feasthook.es en viernes noche para crear reseñas, votar y probar todo al instante."
+                   styleClass="subtitulo" wrapText="true"/>
+        </VBox>
     </VBox>
 </StackPane>

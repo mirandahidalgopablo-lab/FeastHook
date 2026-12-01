@@ -6,6 +6,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
@@ -16,27 +17,41 @@
 <BorderPane fx:id="contenedorPrincipal" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.feasthook.ui.MapaController">
     <top>
-        <HBox spacing="12" alignment="CENTER_LEFT" styleClass="barra-superior">
-            <Label text="FeastHook" styleClass="titulo-seccion"/>
-            <Label fx:id="lblUsuario" styleClass="subtitulo"/>
+        <VBox spacing="8" styleClass="barra-superior">
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="FeastHook" styleClass="titulo-seccion" minWidth="-Infinity"/>
+                <Label fx:id="lblUsuario" styleClass="subtitulo" minWidth="-Infinity"/>
+                <ToggleButton fx:id="btnModoPrueba" text="Modo prueba" onAction="#alAlternarModoPrueba"
+                              styleClass="toggle-prueba" minWidth="-Infinity"/>
 
-            <ComboBox fx:id="comboTipo" prefWidth="155" onAction="#aplicarFiltros"/>
-            <CheckBox fx:id="chkAbiertoAhora" text="Abierto ahora" onAction="#aplicarFiltros"/>
+                <Region HBox.hgrow="ALWAYS"/>
 
-            <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnCampana" text="🔔 0" onAction="#alAbrirAlertas"
+                        styleClass="boton-secundario" minWidth="-Infinity"/>
+                <Button fx:id="btnMiActividad" text="Mi actividad" onAction="#alIrAMiActividad"
+                        styleClass="boton-secundario" minWidth="-Infinity"/>
+                <Button fx:id="btnVolverPanel" text="Mi panel" onAction="#alVolverPanel"
+                        visible="false" managed="false" styleClass="boton-secundario" minWidth="-Infinity"/>
+                <Button fx:id="btnSesion" text="Cerrar sesión" onAction="#alCerrarSesion"
+                        styleClass="boton-secundario" minWidth="-Infinity"/>
+            </HBox>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <ComboBox fx:id="comboTipo" prefWidth="165" onAction="#aplicarFiltros"/>
+                <CheckBox fx:id="chkAbiertoAhora" text="Solo abiertos ahora" onAction="#aplicarFiltros" minWidth="-Infinity"/>
+                <Button fx:id="btnLista" text="Lista de locales" onAction="#alAlternarLista"
+                        styleClass="boton-secundario" minWidth="-Infinity"/>
 
-            <Button fx:id="btnLista" text="Lista" onAction="#alAlternarLista" styleClass="boton-secundario"/>
-            <Label fx:id="lblPrecision" text="Precisión (m):" styleClass="subtitulo"/>
-            <Spinner fx:id="spinnerPrecision" prefWidth="78"/>
-            <Button fx:id="btnFijarUbicacion" text="Fijar mi ubicación" onAction="#alFijarUbicacion" styleClass="boton-secundario"/>
-            <Button fx:id="btnCampana" text="🔔 0" onAction="#alAbrirAlertas" styleClass="boton-secundario"/>
-            <Button fx:id="btnMiActividad" text="Mi actividad" onAction="#alIrAMiActividad" styleClass="boton-secundario"/>
-            <Button fx:id="btnVolverPanel" text="Mi panel" onAction="#alVolverPanel" visible="false" managed="false" styleClass="boton-secundario"/>
-            <Button fx:id="btnSesion" text="Cerrar sesión" onAction="#alCerrarSesion" styleClass="boton-secundario"/>
-        </HBox>
+                <Region HBox.hgrow="ALWAYS"/>
+
+                <Label fx:id="lblPrecision" text="Precisión (m):" styleClass="subtitulo" minWidth="-Infinity"/>
+                <Spinner fx:id="spinnerPrecision" prefWidth="78"/>
+                <Button fx:id="btnFijarUbicacion" text="Fijar mi ubicación" onAction="#alFijarUbicacion"
+                        styleClass="boton-secundario" minWidth="-Infinity"/>
+            </HBox>
+        </VBox>
     </top>
     <left>
-        <VBox fx:id="panelLista" spacing="8" prefWidth="260" visible="false" managed="false" styleClass="panel-lateral">
+        <VBox fx:id="panelLista" spacing="10" prefWidth="265" visible="false" managed="false" styleClass="panel-lateral">
             <Label text="Locales visibles" styleClass="titulo-seccion"/>
             <ListView fx:id="listaLocales" VBox.vgrow="ALWAYS"/>
         </VBox>

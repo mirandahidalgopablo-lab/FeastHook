@@ -4,21 +4,19 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Separator?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<ScrollPane fitToWidth="true" prefWidth="360" styleClass="panel-lateral"
+<ScrollPane fitToWidth="true" prefWidth="375" styleClass="panel-lateral"
             xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.feasthook.ui.FichaLocalController">
-    <VBox spacing="14">
+    <VBox spacing="12">
         <padding>
-            <Insets top="4" right="4" bottom="4" left="4"/>
+            <Insets top="4" right="4" bottom="8" left="4"/>
         </padding>
 
         <HBox alignment="CENTER_LEFT" spacing="8">
-            <VBox spacing="2" HBox.hgrow="ALWAYS">
+            <VBox spacing="3" HBox.hgrow="ALWAYS">
                 <Label fx:id="lblNombre" styleClass="titulo-seccion" wrapText="true"/>
                 <Label fx:id="lblTipoYAforo" styleClass="subtitulo" wrapText="true"/>
             </VBox>
@@ -28,29 +26,25 @@
         <Label fx:id="lblDireccion" styleClass="subtitulo" wrapText="true"/>
         <Label fx:id="lblEstado" styleClass="badge-estado"/>
 
-        <Separator/>
-
-        <VBox spacing="4">
+        <VBox spacing="4" styleClass="bloque-info">
             <Label text="Estado consensuado" styleClass="etiqueta-campo"/>
             <Label fx:id="lblConsenso" text="Sin datos suficientes" wrapText="true"/>
         </VBox>
 
-        <VBox spacing="4">
+        <VBox spacing="4" styleClass="bloque-info">
             <Label text="Horario de esta noche" styleClass="etiqueta-campo"/>
             <Label fx:id="lblHorario" wrapText="true"/>
         </VBox>
 
-        <VBox spacing="4">
+        <VBox spacing="4" styleClass="bloque-info">
             <Label text="Precio oficial vigente" styleClass="etiqueta-campo"/>
             <Label fx:id="lblPrecioOficial" wrapText="true"/>
         </VBox>
 
-        <VBox spacing="4">
+        <VBox spacing="4" styleClass="bloque-info">
             <Label text="Evento de la noche" styleClass="etiqueta-campo"/>
             <Label fx:id="lblEvento" wrapText="true"/>
         </VBox>
-
-        <Separator/>
 
         <HBox spacing="10">
             <Button fx:id="btnReportar" text="Reportar" onAction="#alReportar" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="boton-primario"/>

@@ -3,6 +3,7 @@ package com.feasthook.ui;
 import com.feasthook.app.AppContext;
 import com.feasthook.excepcion.PersistenciaException;
 import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.Coordenada;
 import com.feasthook.modelo.Usuario;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
@@ -38,6 +39,7 @@ public class LoginController implements Navegador.ControladorVista {
     private void alIniciarSesion() {
         limpiarMensaje();
         try {
+            contexto.setModoPrueba(false);
             Usuario usuario = contexto.getAuthService().iniciarSesion(
                     campoLoginEmail.getText(),
                     campoLoginPassword.getText());
@@ -45,6 +47,29 @@ public class LoginController implements Navegador.ControladorVista {
         } catch (ReglaNegocioException e) {
             mostrarError(e.getMessage());
         } catch (PersistenciaException e) {
+            mostrarError("No se ha podido conectar con la base de datos");
+        }
+    }
+
+    @FXML
+    private void alEntrarModoPrueba() {
+        limpiarMensaje();
+        try {
+            contexto.setModoPrueba(true);
+            String email = campoLoginEmail.getText() != null && !campoLoginEmail.getText().isBlank()
+                    ? campoLoginEmail.getText().trim()
+                    : "pablo@feasthook.es";
+            String pass = campoLoginPassword.getText() != null && !campoLoginPassword.getText().isBlank()
+                    ? campoLoginPassword.getText()
+                    : "1234";
+            Usuario usuario = contexto.getAuthService().iniciarSesion(email, pass);
+            contexto.getSesionActual().establecerUbicacion(new Coordenada(37.3992, -5.9936), 15.0);
+            navegador.irAMapa();
+        } catch (ReglaNegocioException e) {
+            contexto.setModoPrueba(false);
+            mostrarError(e.getMessage());
+        } catch (PersistenciaException e) {
+            contexto.setModoPrueba(false);
             mostrarError("No se ha podido conectar con la base de datos");
         }
     }
@@ -76,6 +101,7 @@ public class LoginController implements Navegador.ControladorVista {
 
     @FXML
     private void alEntrarInvitado() {
+        contexto.setModoPrueba(false);
         contexto.getAuthService().cerrarSesion();
         navegador.irAMapa();
     }

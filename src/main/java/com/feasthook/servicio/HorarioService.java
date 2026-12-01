@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /**
  * Calcula la noche operativa y determina si un local está abierto,
@@ -25,12 +26,17 @@ public class HorarioService {
     private final LocalTime inicioNoche;
     private final LocalTime finNoche;
     private final ZoneId zonaHoraria;
+    private BooleanSupplier modoPrueba = () -> false;
 
     public HorarioService(HorarioRepository horarioRepository, Configuracion config, ZoneId zonaHoraria) {
         this.horarioRepository = horarioRepository;
         this.inicioNoche = LocalTime.parse(config.texto("noche.inicio"));
         this.finNoche = LocalTime.parse(config.texto("noche.fin"));
         this.zonaHoraria = zonaHoraria;
+    }
+
+    public void setModoPrueba(BooleanSupplier modoPrueba) {
+        this.modoPrueba = modoPrueba != null ? modoPrueba : () -> false;
     }
 
     /**
@@ -61,12 +67,21 @@ public class HorarioService {
         if (local == null || !local.isActivo()) {
             return false;
         }
+        if (modoPrueba.getAsBoolean()) {
+            return true;
+        }
         Optional<Horario> horario = horarioVigente(local.getId(), ahora);
         return horario.map(h -> h.contiene(ahora.toLocalTime())).orElse(false);
     }
 
     public boolean estaAbierto(Local local, List<Horario> horarios, ZonedDateTime ahora) {
-        if (local == null || !local.isActivo() || horarios == null) {
+        if (local == null || !local.isActivo()) {
+            return false;
+        }
+        if (modoPrueba.getAsBoolean()) {
+            return true;
+        }
+        if (horarios == null) {
             return false;
         }
         DayOfWeek diaNoche = nocheOperativa(ahora.toLocalDateTime()).getDayOfWeek();

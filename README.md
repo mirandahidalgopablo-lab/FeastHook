@@ -93,7 +93,7 @@ docker compose up -d
 | `USUARIO` | `lucia` | `lucia@feasthook.es` | `1.15` |
 | `USUARIO` | `carlos` | `carlos@feasthook.es` | `0.95` |
 
-> **Nota sobre horarios de prueba:** Los 15 locales iniciales tienen horarios de **jueves a sábado**. Si pruebas entre semana, inicia sesión como `promotor@feasthook.es`, abre **Mi panel (Promotor)** y añade un horario para el día actual en *Sala Hércules*.
+> **Modo prueba (para probar cualquier día a cualquier hora):** Los 15 locales iniciales tienen horarios de **jueves a sábado**. Puedes pulsar **Entrar en Modo Prueba** en la pantalla de login (o activar **Modo prueba** en la barra superior del mapa) para simular un viernes por la noche con todos los locales abiertos y poder crear reseñas, votar y probar alertas al instante.
 
 ---
 

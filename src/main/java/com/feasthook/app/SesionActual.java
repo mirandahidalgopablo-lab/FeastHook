@@ -12,6 +12,7 @@ public class SesionActual {
     private Usuario usuario;
     private Coordenada ubicacionSimulada;
     private double precisionMetros = 20.0;
+    private boolean modoPrueba;
 
     public void iniciar(Usuario usuario) {
         this.usuario = usuario;
@@ -20,6 +21,15 @@ public class SesionActual {
     public void cerrar() {
         this.usuario = null;
         this.ubicacionSimulada = null;
+        this.modoPrueba = false;
+    }
+
+    public boolean isModoPrueba() {
+        return modoPrueba;
+    }
+
+    public void setModoPrueba(boolean modoPrueba) {
+        this.modoPrueba = modoPrueba;
     }
 
     public Usuario getUsuario() {

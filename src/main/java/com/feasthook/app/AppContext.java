@@ -46,8 +46,10 @@ import com.feasthook.servicio.SimuladorNoche;
 import com.feasthook.servicio.TramoPrecioService;
 import com.feasthook.servicio.VotoService;
 import com.feasthook.util.EventBus;
+import com.feasthook.util.RelojAplicacion;
 
 import java.time.Clock;
+import java.time.ZoneId;
 
 /**
  * Contenedor manual de dependencias de la aplicación.
@@ -57,7 +59,7 @@ import java.time.Clock;
 public class AppContext {
 
     private final Configuracion configuracion;
-    private final Clock reloj;
+    private final RelojAplicacion reloj;
     private final DataSourceProvider dataSourceProvider;
     private final TransactionManager transactionManager;
 
@@ -96,7 +98,7 @@ public class AppContext {
     public AppContext() {
         this.configuracion = new Configuracion();
         validarParametros(configuracion);
-        this.reloj = Clock.systemDefaultZone();
+        this.reloj = new RelojAplicacion(ZoneId.systemDefault());
         this.dataSourceProvider = new DataSourceProvider(configuracion);
         this.transactionManager = new TransactionManager(dataSourceProvider.getDataSource());
 
@@ -118,6 +120,7 @@ public class AppContext {
         this.eventBus = new EventBus();
         this.authService = new AuthService(usuarioRepository, sesionActual, reloj);
         this.horarioService = new HorarioService(horarioRepository, configuracion, reloj.getZone());
+        this.horarioService.setModoPrueba(sesionActual::isModoPrueba);
         this.localService = new LocalService(
                 localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
         this.geocercaService = new GeocercaService(configuracion);
@@ -131,6 +134,7 @@ public class AppContext {
                 reporteRepository, localRepository, usuarioRepository,
                 geocercaService, horarioService, consensoService, reputacionService, alertaService,
                 transactionManager, eventBus, configuracion, reloj);
+        this.reporteService.setModoPrueba(sesionActual::isModoPrueba);
         this.votoService = new VotoService(
                 votoRepository, reporteRepository, localRepository, usuarioRepository,
                 geocercaService, horarioService, reporteService, reputacionService,
@@ -175,6 +179,11 @@ public class AppContext {
     public void cerrar() {
         planificador.detener();
         dataSourceProvider.cerrar();
+    }
+
+    public void setModoPrueba(boolean activo) {
+        sesionActual.setModoPrueba(activo);
+        reloj.activarModoPrueba(activo);
     }
 
     public Configuracion getConfiguracion() {

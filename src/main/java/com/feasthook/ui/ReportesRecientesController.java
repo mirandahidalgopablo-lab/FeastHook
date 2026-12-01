@@ -126,6 +126,12 @@ public class ReportesRecientesController {
 
     private void emitirVoto(long reporteId, boolean confirma) {
         limpiarMensaje();
+        if (contexto.getSesionActual().isModoPrueba() && local != null && local.getUbicacion() != null) {
+            var actual = contexto.getSesionActual().getUbicacionSimulada();
+            if (actual == null || actual.distanciaMetros(local.getUbicacion()) > 150.0) {
+                contexto.getSesionActual().establecerUbicacion(local.getUbicacion(), 15.0);
+            }
+        }
         try {
             contexto.getVotoService().votar(
                     contexto.getSesionActual().getUsuario(),

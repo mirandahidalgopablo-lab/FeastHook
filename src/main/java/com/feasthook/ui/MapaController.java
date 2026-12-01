@@ -26,6 +26,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.web.WebEngine;
@@ -52,6 +53,7 @@ public class MapaController implements Navegador.ControladorVista {
     @FXML private ComboBox<OpcionTipo> comboTipo;
     @FXML private CheckBox chkAbiertoAhora;
     @FXML private Button btnLista;
+    @FXML private ToggleButton btnModoPrueba;
     @FXML private Label lblPrecision;
     @FXML private Spinner<Integer> spinnerPrecision;
     @FXML private Button btnFijarUbicacion;
@@ -109,6 +111,10 @@ public class MapaController implements Navegador.ControladorVista {
                 }
             }
         });
+        btnModoPrueba.setSelected(contexto.getSesionActual().isModoPrueba());
+        if (contexto.getSesionActual().getUbicacionSimulada() != null) {
+            btnFijarUbicacion.setText("Ubicación fijada (±" + precisionInicial + " m)");
+        }
 
         Usuario u = contexto.getSesionActual().getUsuario();
         if (u == null) {
@@ -222,6 +228,25 @@ public class MapaController implements Navegador.ControladorVista {
 
         if (mapaListo) {
             pintarLocales(filtrados, ahora);
+        }
+    }
+
+    @FXML
+    private void alAlternarModoPrueba() {
+        boolean activo = btnModoPrueba.isSelected();
+        contexto.setModoPrueba(activo);
+        if (activo && contexto.getSesionActual().getUbicacionSimulada() == null) {
+            double precision = spinnerPrecision.getValue() != null ? spinnerPrecision.getValue() : 15.0;
+            Coordenada defecto = new Coordenada(37.3992, -5.9936);
+            contexto.getSesionActual().establecerUbicacion(defecto, precision);
+            btnFijarUbicacion.setText("Ubicación fijada (±" + (int) precision + " m)");
+            if (mapaListo) {
+                pintarUbicacionEnMapa(defecto, precision);
+            }
+        }
+        aplicarFiltros();
+        if (localAbiertoId != null) {
+            abrirFichaLocal(localAbiertoId);
         }
     }
 
@@ -385,6 +410,7 @@ public class MapaController implements Navegador.ControladorVista {
     @FXML
     private void alCerrarSesion() {
         desuscribirEventos();
+        contexto.setModoPrueba(false);
         contexto.getAuthService().cerrarSesion();
         navegador.irALogin();
     }

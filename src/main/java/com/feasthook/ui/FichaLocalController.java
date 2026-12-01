@@ -69,8 +69,9 @@ public class FichaLocalController {
         boolean abierto = contexto.getLocalService().estaAbierto(local, ahora);
 
         if (abierto) {
-            lblEstado.setText("Abierto");
-            lblEstado.getStyleClass().setAll("badge-estado", "badge-abierto");
+            boolean enPrueba = contexto.getSesionActual().isModoPrueba();
+            lblEstado.setText(enPrueba ? "Abierto · Modo prueba" : "Abierto");
+            lblEstado.getStyleClass().setAll("badge-estado", enPrueba ? "badge-prueba" : "badge-abierto");
         } else {
             lblEstado.setText(horarioOpt.isPresent() ? "Cerrado" : "Cerrado · Horario no publicado");
             lblEstado.getStyleClass().setAll("badge-estado", "badge-cerrado");
@@ -177,6 +178,7 @@ public class FichaLocalController {
             navegador.irALogin();
             return;
         }
+        asegurarUbicacionEnModoPrueba();
         if (contexto.getSesionActual().getUbicacionSimulada() == null) {
             mostrarAviso("Primero pulsa 'Fijar mi ubicación' en la barra superior y pincha en el mapa.");
             return;
@@ -224,6 +226,7 @@ public class FichaLocalController {
             navegador.irALogin();
             return;
         }
+        asegurarUbicacionEnModoPrueba();
         try {
             FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
                     getClass().getResource("/fxml/reportes_recientes.fxml"),
@@ -253,6 +256,16 @@ public class FichaLocalController {
     private void alCerrar() {
         if (alCerrarCallback != null) {
             alCerrarCallback.run();
+        }
+    }
+
+    private void asegurarUbicacionEnModoPrueba() {
+        if (!contexto.getSesionActual().isModoPrueba() || local == null || local.getUbicacion() == null) {
+            return;
+        }
+        var actual = contexto.getSesionActual().getUbicacionSimulada();
+        if (actual == null || actual.distanciaMetros(local.getUbicacion()) > 150.0) {
+            contexto.getSesionActual().establecerUbicacion(local.getUbicacion(), 15.0);
         }
     }
 

@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Emisión de reportes con todas las validaciones de RN-01, detección RN-03
@@ -55,6 +56,7 @@ public class ReporteService {
     private final int tMaxMin;
     private final int corroboracionMin;
     private final int corroboracionUsuarios;
+    private BooleanSupplier modoPrueba = () -> false;
 
     public ReporteService(ReporteRepository reporteRepository,
                           LocalRepository localRepository,
@@ -85,6 +87,10 @@ public class ReporteService {
         this.corroboracionUsuarios = config.entero("consenso.corroboracionUsuarios");
     }
 
+    public void setModoPrueba(BooleanSupplier modoPrueba) {
+        this.modoPrueba = modoPrueba != null ? modoPrueba : () -> false;
+    }
+
     public Reporte emitir(Usuario usuario, long localId, Coordenada posicion, double precisionMetros, DatosReporte datos) {
         return emitir(usuario, localId, posicion, precisionMetros, datos, null, null);
     }
@@ -105,32 +111,36 @@ public class ReporteService {
                 .filter(Local::isActivo)
                 .orElseThrow(() -> new DatoInvalidoException("El local seleccionado no está disponible"));
 
-        // 4. RN-01.3: el local debe estar abierto según su horario
-        if (!horarioService.estaAbierto(local, ahoraZoned)) {
+        boolean enPrueba = modoPrueba.getAsBoolean();
+
+        // 4. RN-01.3: el local debe estar abierto según su horario (omitido en modo prueba)
+        if (!enPrueba && !horarioService.estaAbierto(local, ahoraZoned)) {
             throw new LocalCerradoException("El local '" + local.getNombre() + "' está cerrado en este momento");
         }
 
         // 5. RN-01.1 y RN-01.2: geocerca y precisión (descarta la coordenada, conserva distancia)
         double distanciaM = geocercaService.validarPresencia(posicion, precisionMetros, local);
 
-        // 6. RN-01.4: intervalo mínimo de 15 min sobre el mismo local
-        Optional<Reporte> ultimoMismoLocal = reporteRepository.ultimoDeUsuarioEnLocal(usuario.getId(), localId);
-        if (ultimoMismoLocal.isPresent()) {
-            long segundosTranscurridos = Duration.between(ultimoMismoLocal.get().getInstante(), ahora).toSeconds();
-            long minSegundos = intervaloMin * 60L;
-            if (segundosTranscurridos < minSegundos) {
-                long faltanMin = Math.max(1, (minSegundos - segundosTranscurridos + 59) / 60);
-                throw new IntervaloMinimoException(
-                        "Ya reportaste sobre este local hace poco. Espera " + faltanMin + " min para repetir.");
+        // 6. RN-01.4: intervalo mínimo de 15 min sobre el mismo local (omitido en modo prueba)
+        if (!enPrueba) {
+            Optional<Reporte> ultimoMismoLocal = reporteRepository.ultimoDeUsuarioEnLocal(usuario.getId(), localId);
+            if (ultimoMismoLocal.isPresent()) {
+                long segundosTranscurridos = Duration.between(ultimoMismoLocal.get().getInstante(), ahora).toSeconds();
+                long minSegundos = intervaloMin * 60L;
+                if (segundosTranscurridos < minSegundos) {
+                    long faltanMin = Math.max(1, (minSegundos - segundosTranscurridos + 59) / 60);
+                    throw new IntervaloMinimoException(
+                            "Ya reportaste sobre este local hace poco. Espera " + faltanMin + " min para repetir.");
+                }
             }
-        }
 
-        // 7. RN-01.5: desplazamiento imposible respecto al último reporte en otro local
-        Optional<Reporte> ultimoGeneral = reporteRepository.ultimoDeUsuario(usuario.getId());
-        if (ultimoGeneral.isPresent() && !ultimoGeneral.get().getLocalId().equals(localId)) {
-            Reporte previo = ultimoGeneral.get();
-            Local localAnterior = localRepository.buscarPorId(previo.getLocalId()).orElse(null);
-            geocercaService.validarDesplazamiento(local, localAnterior, previo.getInstante(), ahora);
+            // 7. RN-01.5: desplazamiento imposible respecto al último reporte en otro local
+            Optional<Reporte> ultimoGeneral = reporteRepository.ultimoDeUsuario(usuario.getId());
+            if (ultimoGeneral.isPresent() && !ultimoGeneral.get().getLocalId().equals(localId)) {
+                Reporte previo = ultimoGeneral.get();
+                Local localAnterior = localRepository.buscarPorId(previo.getLocalId()).orElse(null);
+                geocercaService.validarDesplazamiento(local, localAnterior, previo.getInstante(), ahora);
+            }
         }
 
         // 8. Noche operativa (CL-27: los reportes de noches anteriores no cuentan)

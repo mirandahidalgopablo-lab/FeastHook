@@ -8,6 +8,8 @@ import java.util.Optional;
 
 public interface HorarioRepository {
 
+    List<Horario> listarTodos();
+
     List<Horario> listarPorLocal(long localId);
 
     Optional<Horario> buscarPorLocalYDia(long localId, DayOfWeek dia);

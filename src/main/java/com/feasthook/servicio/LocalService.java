@@ -10,12 +10,16 @@ import com.feasthook.persistencia.HorarioRepository;
 import com.feasthook.persistencia.LocalRepository;
 import com.feasthook.persistencia.TramoPrecioRepository;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Consultas y filtrado de locales, horarios, tramos de precio y eventos (RF-11, RF-12).
@@ -27,6 +31,8 @@ public class LocalService {
     private final TramoPrecioRepository tramoPrecioRepository;
     private final EventoRepository eventoRepository;
     private final HorarioService horarioService;
+    private final Map<Long, List<Horario>> horariosCache = new ConcurrentHashMap<>();
+    private volatile boolean cacheHorariosCargada;
 
     public LocalService(LocalRepository localRepository,
                         HorarioRepository horarioRepository,
@@ -64,12 +70,56 @@ public class LocalService {
     }
 
     public boolean estaAbierto(Local local, ZonedDateTime ahora) {
-        List<Horario> horarios = horarioRepository.listarPorLocal(local.getId());
+        if (local == null || local.getId() == null) {
+            return false;
+        }
+        cargarHorariosSiFalta();
+        List<Horario> horarios = horariosCache.getOrDefault(local.getId(), List.of());
         return horarioService.estaAbierto(local, horarios, ahora);
     }
 
     public Optional<Horario> horarioVigente(long localId, ZonedDateTime ahora) {
-        return horarioService.horarioVigente(localId, ahora);
+        cargarHorariosSiFalta();
+        DayOfWeek diaNoche = horarioService.nocheOperativa(ahora.toLocalDateTime()).getDayOfWeek();
+        for (Horario h : horariosCache.getOrDefault(localId, List.of())) {
+            if (h.getDia() == diaNoche) {
+                return Optional.of(h);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public synchronized void invalidarHorarios(long localId) {
+        if (!cacheHorariosCargada) {
+            return;
+        }
+        List<Horario> actualizados = horarioRepository.listarPorLocal(localId);
+        if (actualizados == null || actualizados.isEmpty()) {
+            horariosCache.remove(localId);
+        } else {
+            horariosCache.put(localId, List.copyOf(actualizados));
+        }
+    }
+
+    private void cargarHorariosSiFalta() {
+        if (cacheHorariosCargada) {
+            return;
+        }
+        synchronized (this) {
+            if (cacheHorariosCargada) {
+                return;
+            }
+            List<Horario> todos = horarioRepository.listarTodos();
+            Map<Long, List<Horario>> agrupados = new HashMap<>();
+            if (todos != null) {
+                for (Horario h : todos) {
+                    agrupados.computeIfAbsent(h.getLocalId(), k -> new ArrayList<>()).add(h);
+                }
+            }
+            horariosCache.clear();
+            agrupados.forEach((id, lista) -> horariosCache.put(id, List.copyOf(lista)));
+            cacheHorariosCargada = true;
+        }
     }
 
     public Optional<TramoPrecio> tramoVigente(long localId, ZonedDateTime ahora) {

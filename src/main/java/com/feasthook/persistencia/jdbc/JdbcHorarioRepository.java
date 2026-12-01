@@ -18,9 +18,18 @@ import java.util.Optional;
 public class JdbcHorarioRepository implements HorarioRepository {
 
     private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
 
     public JdbcHorarioRepository(TransactionManager tm) {
         this.tm = tm;
+        this.jdbcSupport = new JdbcSupport(tm);
+    }
+
+    @Override
+    public List<Horario> listarTodos() {
+        String sql = "SELECT id, local_id, dia_semana, hora_apertura, hora_cierre "
+                + "FROM horario ORDER BY local_id, dia_semana";
+        return jdbcSupport.consultarLista(sql, ps -> {}, this::mapear, "Error al listar horarios");
     }
 
     @Override

@@ -142,6 +142,7 @@ public class AppContext {
                 localRepository, horarioRepository, tramoPrecioRepository);
         this.promotorService = new PromotorService(
                 localRepository, horarioRepository, eventoRepository, tramoPrecioService);
+        this.promotorService.alModificarHorario(localService::invalidarHorarios);
         this.favoritoService = new FavoritoService(favoritoRepository, localRepository, reloj);
         this.adminService = new AdminService(
                 localRepository, usuarioRepository, reporteRepository, reputacionService, transactionManager);

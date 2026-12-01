@@ -13,6 +13,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Operaciones del promotor asignado a un local: horarios semanales y eventos (RF-07, RF-09, CL-18).
@@ -23,6 +24,7 @@ public class PromotorService {
     private final HorarioRepository horarioRepository;
     private final EventoRepository eventoRepository;
     private final TramoPrecioService tramoPrecioService;
+    private Consumer<Long> alModificarHorario;
 
     public PromotorService(LocalRepository localRepository,
                            HorarioRepository horarioRepository,
@@ -32,6 +34,10 @@ public class PromotorService {
         this.horarioRepository = horarioRepository;
         this.eventoRepository = eventoRepository;
         this.tramoPrecioService = tramoPrecioService;
+    }
+
+    public void alModificarHorario(Consumer<Long> alModificarHorario) {
+        this.alModificarHorario = alModificarHorario;
     }
 
     public List<Local> localesDePromotor(long promotorId) {
@@ -51,12 +57,19 @@ public class PromotorService {
         if (apertura.equals(cierre)) {
             throw new DatoInvalidoException("La hora de apertura y cierre no pueden coincidir");
         }
-        return horarioRepository.guardarOActualizar(new Horario(null, localId, dia, apertura, cierre));
+        Horario guardado = horarioRepository.guardarOActualizar(new Horario(null, localId, dia, apertura, cierre));
+        if (alModificarHorario != null) {
+            alModificarHorario.accept(localId);
+        }
+        return guardado;
     }
 
     public void eliminarHorario(Usuario promotor, long localId, DayOfWeek dia) {
         tramoPrecioService.verificarPromotorDelLocal(promotor, localId);
         horarioRepository.eliminarPorLocalYDia(localId, dia);
+        if (alModificarHorario != null) {
+            alModificarHorario.accept(localId);
+        }
     }
 
     public List<EventoNoche> eventosDeLocal(long localId) {

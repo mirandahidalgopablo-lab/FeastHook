@@ -4,7 +4,9 @@ import com.feasthook.modelo.EstadoCuenta;
 import com.feasthook.modelo.Reputacion;
 import com.feasthook.modelo.Usuario;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface UsuarioRepository extends Repository<Usuario, Long> {
@@ -16,6 +18,8 @@ public interface UsuarioRepository extends Repository<Usuario, Long> {
     List<Usuario> listarTodos();
 
     List<Usuario> listarPorEstado(EstadoCuenta estado);
+
+    Map<Long, Reputacion> reputacionesPorIds(Collection<Long> usuarioIds);
 
     void actualizarReputacion(long usuarioId, Reputacion nuevaReputacion);
 

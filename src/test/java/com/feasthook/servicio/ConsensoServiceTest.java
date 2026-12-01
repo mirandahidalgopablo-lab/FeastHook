@@ -84,6 +84,21 @@ class ConsensoServiceTest {
         assertTrue(consenso.esAnomalo(fueraDeTolerancia, previos, Reputacion.inicial(), ahora));
     }
 
+    @Test
+    void cumpleRnf04QuinientosReportesEnMenosDe200Ms() {
+        List<Reporte> reportes = new java.util.ArrayList<>(500);
+        for (int i = 0; i < 500; i++) {
+            reportes.add(reporte((i % 40) + 1L, i % 60, (i % 5) + 1, (i % 6) * 5, "12.00"));
+        }
+        long inicio = System.nanoTime();
+        EstadoLocal estado = consenso.calcular(reportes, ahora);
+        long duracionMs = (System.nanoTime() - inicio) / 1_000_000L;
+
+        assertTrue(estado.suficiente());
+        assertEquals(500, estado.nReportes());
+        assertTrue(duracionMs < 200, "RNF-04 exige < 200 ms para 500 reportes, tardó " + duracionMs + " ms");
+    }
+
     private Reporte reporte(long usuarioId, int edadMin, int aforo, int cola, String entrada) {
         return new Reporte(
                 null,

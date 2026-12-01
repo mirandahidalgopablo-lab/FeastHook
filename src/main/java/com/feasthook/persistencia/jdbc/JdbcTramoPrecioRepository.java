@@ -11,15 +11,16 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Time;
 import java.time.DayOfWeek;
-import java.util.ArrayList;
 import java.util.List;
 
 public class JdbcTramoPrecioRepository implements TramoPrecioRepository {
 
     private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
 
     public JdbcTramoPrecioRepository(TransactionManager tm) {
         this.tm = tm;
+        this.jdbcSupport = new JdbcSupport(tm);
     }
 
     @Override
@@ -108,25 +109,8 @@ public class JdbcTramoPrecioRepository implements TramoPrecioRepository {
         }
     }
 
-    private List<TramoPrecio> consultar(String sql, ParametrosSetter setter) {
-        List<TramoPrecio> resultado = new ArrayList<>();
-        Connection con = null;
-        try {
-            con = tm.conexionActual();
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                setter.aplicar(ps);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        resultado.add(mapear(rs));
-                    }
-                }
-            }
-            return resultado;
-        } catch (SQLException e) {
-            throw new PersistenciaException("Error al consultar tramos de precio", e);
-        } finally {
-            tm.liberarConexion(con);
-        }
+    private List<TramoPrecio> consultar(String sql, JdbcSupport.ParametrosSetter setter) {
+        return jdbcSupport.consultarLista(sql, setter, this::mapear, "Error al consultar tramos de precio");
     }
 
     private TramoPrecio mapear(ResultSet rs) throws SQLException {
@@ -139,10 +123,5 @@ public class JdbcTramoPrecioRepository implements TramoPrecioRepository {
                 rs.getBigDecimal("precio_entrada"),
                 rs.getInt("consumiciones_incluidas")
         );
-    }
-
-    @FunctionalInterface
-    private interface ParametrosSetter {
-        void aplicar(PreparedStatement ps) throws SQLException;
     }
 }

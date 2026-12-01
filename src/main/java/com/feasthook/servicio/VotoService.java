@@ -1,18 +1,15 @@
 package com.feasthook.servicio;
 
 import com.feasthook.config.Configuracion;
-import com.feasthook.excepcion.CuentaSuspendidaException;
 import com.feasthook.excepcion.DatoInvalidoException;
 import com.feasthook.excepcion.LimiteVotosException;
 import com.feasthook.excepcion.OperacionNoPermitidaException;
 import com.feasthook.excepcion.VotoDuplicadoException;
 import com.feasthook.modelo.Coordenada;
-import com.feasthook.modelo.EstadoCuenta;
 import com.feasthook.modelo.EstadoLocal;
 import com.feasthook.modelo.EstadoReporte;
 import com.feasthook.modelo.Local;
 import com.feasthook.modelo.Reporte;
-import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.Usuario;
 import com.feasthook.modelo.Voto;
 import com.feasthook.persistencia.LocalRepository;
@@ -88,7 +85,7 @@ public class VotoService {
      * todo dentro de una única transacción (RNF-07, CL-11).
      */
     public Voto votar(Usuario votante, long reporteId, Coordenada posicion, double precisionMetros, boolean confirma) {
-        validarUsuarioPuedeVotar(votante);
+        ValidadorAcceso.verificarPermisoParticipacion(votante, "votar reportes");
         Instant ahora = reloj.instant();
 
         ResultadoVoto resultado = transactionManager.enTransaccion(() -> {
@@ -200,18 +197,6 @@ public class VotoService {
             }
         }
         return false;
-    }
-
-    private void validarUsuarioPuedeVotar(Usuario usuario) {
-        if (usuario == null) {
-            throw new OperacionNoPermitidaException("Debes iniciar sesión para votar reportes");
-        }
-        if (usuario.getEstado() == EstadoCuenta.SUSPENDIDA) {
-            throw new CuentaSuspendidaException(usuario.getMotivoSuspension());
-        }
-        if (usuario.getRol() == Rol.PROMOTOR || !usuario.puedeReportar()) {
-            throw new OperacionNoPermitidaException("Tu cuenta no tiene permiso para votar reportes");
-        }
     }
 
     private record ResultadoVoto(Voto voto, long localId, boolean cambioEstado) {

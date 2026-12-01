@@ -4,6 +4,7 @@ import com.feasthook.app.AppContext;
 import com.feasthook.modelo.Coordenada;
 import com.feasthook.modelo.EstadoLocal;
 import com.feasthook.modelo.Local;
+import com.feasthook.modelo.NivelAforo;
 import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.TipoLocal;
 import com.feasthook.modelo.Usuario;
@@ -320,24 +321,10 @@ public class MapaController implements Navegador.ControladorVista {
                     icono = "i";
                     color = "#3b82f6";
                 } else {
-                    int nivel = estado.nivelAforo();
-                    if (nivel <= 2) {
-                        texto = nivel + "/5 Tranquilo";
-                        icono = "●";
-                        color = "#16a34a";
-                    } else if (nivel == 3) {
-                        texto = "3/5 Animado";
-                        icono = "◐";
-                        color = "#ca8a04";
-                    } else if (nivel == 4) {
-                        texto = "4/5 Lleno";
-                        icono = "◕";
-                        color = "#ea580c";
-                    } else {
-                        texto = "5/5 A tope";
-                        icono = "!";
-                        color = "#dc2626";
-                    }
+                    NivelAforo nivel = NivelAforo.desdeNivel(estado.nivelAforo());
+                    texto = nivel.textoMarcador();
+                    icono = nivel.getIcono();
+                    color = nivel.getColorHex();
                 }
             }
             dtos.add(new MarcadorLocalDto(

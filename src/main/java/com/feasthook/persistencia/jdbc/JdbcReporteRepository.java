@@ -15,9 +15,6 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,9 +25,11 @@ public class JdbcReporteRepository implements ReporteRepository {
                     + "precio_entrada, precio_copa, distancia_m, estado, simulacion_id, es_malicioso";
 
     private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
 
     public JdbcReporteRepository(TransactionManager tm) {
         this.tm = tm;
+        this.jdbcSupport = new JdbcSupport(tm);
     }
 
     @Override
@@ -188,25 +187,8 @@ public class JdbcReporteRepository implements ReporteRepository {
         }
     }
 
-    private List<Reporte> consultar(String sql, ParametrosSetter setter) {
-        List<Reporte> resultado = new ArrayList<>();
-        Connection con = null;
-        try {
-            con = tm.conexionActual();
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                setter.aplicar(ps);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        resultado.add(mapear(rs));
-                    }
-                }
-            }
-            return resultado;
-        } catch (SQLException e) {
-            throw new PersistenciaException("Error al consultar reportes", e);
-        } finally {
-            tm.liberarConexion(con);
-        }
+    private List<Reporte> consultar(String sql, JdbcSupport.ParametrosSetter setter) {
+        return jdbcSupport.consultarLista(sql, setter, this::mapear, "Error al consultar reportes");
     }
 
     private Reporte mapear(ResultSet rs) throws SQLException {
@@ -223,7 +205,7 @@ public class JdbcReporteRepository implements ReporteRepository {
                 rs.getLong("id"),
                 rs.getLong("usuario_id"),
                 rs.getLong("local_id"),
-                desdeUtc(rs.getTimestamp("instante")),
+                JdbcSupport.desdeUtc(rs.getTimestamp("instante")),
                 rs.getDate("noche_operativa").toLocalDate(),
                 nivelAforo,
                 colaMin,
@@ -237,15 +219,6 @@ public class JdbcReporteRepository implements ReporteRepository {
     }
 
     private static Timestamp aUtc(Instant instante) {
-        return Timestamp.valueOf(LocalDateTime.ofInstant(instante, ZoneOffset.UTC));
-    }
-
-    private static Instant desdeUtc(Timestamp ts) {
-        return ts.toLocalDateTime().toInstant(ZoneOffset.UTC);
-    }
-
-    @FunctionalInterface
-    private interface ParametrosSetter {
-        void aplicar(PreparedStatement ps) throws SQLException;
+        return JdbcSupport.aUtc(instante);
     }
 }

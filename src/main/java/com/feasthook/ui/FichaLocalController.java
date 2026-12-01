@@ -5,6 +5,7 @@ import com.feasthook.modelo.EstadoLocal;
 import com.feasthook.modelo.EventoNoche;
 import com.feasthook.modelo.Horario;
 import com.feasthook.modelo.Local;
+import com.feasthook.modelo.NivelAforo;
 import com.feasthook.modelo.Rol;
 import com.feasthook.modelo.TramoPrecio;
 import com.feasthook.modelo.Usuario;
@@ -133,7 +134,7 @@ public class FichaLocalController {
             sb.append("(Local cerrado · últimos datos antes del cierre)\n");
         }
         if (estado.nivelAforo() != null) {
-            sb.append("Aforo: ").append(etiquetaAforo(estado.nivelAforo())).append("\n");
+            sb.append("Aforo: ").append(NivelAforo.desdeNivel(estado.nivelAforo()).textoFicha()).append("\n");
         }
         if (estado.colaMin() != null) {
             sb.append("Cola: ").append(estado.colaMin()).append(" min\n");
@@ -148,19 +149,6 @@ public class FichaLocalController {
         sb.append(estado.nReportes()).append(estado.nReportes() == 1 ? " reporte" : " reportes")
                 .append(" · fiabilidad ").append(pct).append(" %");
         lblConsenso.setText(sb.toString());
-    }
-
-    private String etiquetaAforo(int nivel) {
-        if (nivel <= 2) {
-            return nivel + "/5 · Tranquilo";
-        }
-        if (nivel == 3) {
-            return "3/5 · Animado";
-        }
-        if (nivel == 4) {
-            return "4/5 · Lleno";
-        }
-        return "5/5 · A tope";
     }
 
     private void configurarBotonesSegunRol() {

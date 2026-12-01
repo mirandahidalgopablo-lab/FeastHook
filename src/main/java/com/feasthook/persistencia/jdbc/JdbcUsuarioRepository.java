@@ -16,7 +16,13 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class JdbcUsuarioRepository implements UsuarioRepository {
@@ -61,6 +67,35 @@ public class JdbcUsuarioRepository implements UsuarioRepository {
     public List<Usuario> listarPorEstado(EstadoCuenta estado) {
         String sql = "SELECT " + COLUMNAS + " FROM usuario WHERE estado_cuenta = ? ORDER BY id";
         return listarVarios(sql, ps -> ps.setString(1, estado.name()));
+    }
+
+    @Override
+    public Map<Long, Reputacion> reputacionesPorIds(Collection<Long> usuarioIds) {
+        if (usuarioIds == null || usuarioIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> idsUnicos = new ArrayList<>(new LinkedHashSet<>(usuarioIds));
+        idsUnicos.removeIf(id -> id == null);
+        if (idsUnicos.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        String placeholders = String.join(", ", Collections.nCopies(idsUnicos.size(), "?"));
+        String sql = "SELECT id, reputacion FROM usuario WHERE id IN (" + placeholders + ")";
+        List<EntradaReputacion> filas = jdbcSupport.consultarLista(
+                sql,
+                ps -> {
+                    for (int i = 0; i < idsUnicos.size(); i++) {
+                        ps.setLong(i + 1, idsUnicos.get(i));
+                    }
+                },
+                rs -> new EntradaReputacion(rs.getLong("id"), new Reputacion(rs.getBigDecimal("reputacion"))),
+                "Error al cargar reputaciones en lote"
+        );
+        Map<Long, Reputacion> resultado = new HashMap<>(filas.size());
+        for (EntradaReputacion fila : filas) {
+            resultado.put(fila.id(), fila.reputacion());
+        }
+        return resultado;
     }
 
     @Override
@@ -212,5 +247,8 @@ public class JdbcUsuarioRepository implements UsuarioRepository {
                 perfil,
                 fechaAlta
         );
+    }
+
+    private record EntradaReputacion(long id, Reputacion reputacion) {
     }
 }

@@ -25,7 +25,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -267,15 +266,19 @@ public class ReporteService {
     }
 
     private Map<Long, Reputacion> cargarReputaciones(List<Reporte> reportes) {
-        Map<Long, Reputacion> mapa = new HashMap<>();
+        if (reportes == null || reportes.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> ids = new HashSet<>();
         for (Reporte r : reportes) {
-            Long uid = r.getUsuarioId();
-            if (uid != null && !mapa.containsKey(uid)) {
-                usuarioRepository.buscarPorId(uid)
-                        .ifPresent(u -> mapa.put(uid, u.getReputacion()));
+            if (r.getUsuarioId() != null) {
+                ids.add(r.getUsuarioId());
             }
         }
-        return mapa;
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return usuarioRepository.reputacionesPorIds(ids);
     }
 
     private void validarDatos(DatosReporte datos) {

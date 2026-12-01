@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -52,49 +53,74 @@ public class ConsensoService {
         if (valores == null || pesos == null || valores.isEmpty() || valores.size() != pesos.size()) {
             throw new IllegalArgumentException("Las listas de valores y pesos deben tener el mismo tamaño y no estar vacías");
         }
-        List<ParValorPeso> pares = new ArrayList<>();
+        int n = valores.size();
+        ParValorPeso[] pares = new ParValorPeso[n];
+        int positivos = 0;
         double totalPeso = 0.0;
-        for (int i = 0; i < valores.size(); i++) {
+        double minVal = Double.POSITIVE_INFINITY;
+        double maxVal = Double.NEGATIVE_INFINITY;
+
+        for (int i = 0; i < n; i++) {
             double p = pesos.get(i);
             if (p > 0.0) {
-                pares.add(new ParValorPeso(valores.get(i), p));
+                double v = valores.get(i);
+                if (v < minVal) minVal = v;
+                if (v > maxVal) maxVal = v;
+                pares[positivos++] = new ParValorPeso(v, p);
                 totalPeso += p;
             }
         }
-        if (pares.isEmpty() || totalPeso <= 0.0) {
+        return calcularMedianaDesdeBuffer(pares, positivos, totalPeso, minVal, maxVal);
+    }
+
+    private double calcularMedianaDesdeBuffer(ParValorPeso[] pares, int positivos,
+                                              double totalPeso, double minVal, double maxVal) {
+        if (positivos == 0 || totalPeso <= 0.0) {
             throw new IllegalArgumentException("No hay pesos positivos para calcular la mediana ponderada");
         }
-        pares.sort(Comparator.comparingDouble(ParValorPeso::valor));
+        // Atajo O(n): si solo hay un elemento o todos tienen el mismo valor, evita ordenar
+        if (positivos == 1 || Double.compare(minVal, maxVal) == 0) {
+            return pares[0].valor();
+        }
+        Arrays.sort(pares, 0, positivos, Comparator.comparingDouble(ParValorPeso::valor));
 
         double mitad = totalPeso / 2.0;
         double acumulado = 0.0;
-        for (int i = 0; i < pares.size(); i++) {
-            acumulado += pares.get(i).peso();
-            if (Math.abs(acumulado - mitad) < 1e-9 && i + 1 < pares.size()) {
-                return (pares.get(i).valor() + pares.get(i + 1).valor()) / 2.0;
+        for (int i = 0; i < positivos; i++) {
+            acumulado += pares[i].peso();
+            if (Math.abs(acumulado - mitad) < 1e-9 && i + 1 < positivos) {
+                return (pares[i].valor() + pares[i + 1].valor()) / 2.0;
             }
             if (acumulado >= mitad) {
-                return pares.get(i).valor();
+                return pares[i].valor();
             }
         }
-        return pares.get(pares.size() - 1).valor();
+        return pares[positivos - 1].valor();
     }
 
     // RN-03: desviación absoluta mediana (MAD) respecto a la mediana M
     public double mad(List<Double> valores, double mediana) {
-        if (valores == null || valores.isEmpty()) {
+        if (valores == null || valores.size() <= 1) {
             return 0.0;
         }
-        List<Double> desviaciones = new ArrayList<>(valores.size());
-        for (Double v : valores) {
-            desviaciones.add(Math.abs(v - mediana));
+        int n = valores.size();
+        double[] desviaciones = new double[n];
+        double maxDesv = 0.0;
+        for (int i = 0; i < n; i++) {
+            double d = Math.abs(valores.get(i) - mediana);
+            desviaciones[i] = d;
+            if (d > maxDesv) {
+                maxDesv = d;
+            }
         }
-        Collections.sort(desviaciones);
-        int n = desviaciones.size();
+        if (maxDesv == 0.0) {
+            return 0.0;
+        }
+        Arrays.sort(desviaciones);
         if (n % 2 == 1) {
-            return desviaciones.get(n / 2);
+            return desviaciones[n / 2];
         }
-        return (desviaciones.get(n / 2 - 1) + desviaciones.get(n / 2)) / 2.0;
+        return (desviaciones[n / 2 - 1] + desviaciones[n / 2]) / 2.0;
     }
 
     public boolean esAnomalo(Reporte nuevo, List<Reporte> previos, Reputacion reputacionAutor, Instant ahora) {
@@ -224,7 +250,7 @@ public class ConsensoService {
             return EstadoLocal.sinDatos(0.0, 0);
         }
 
-        List<ReporteConPeso> activos = new ArrayList<>();
+        List<ReporteConPeso> activos = new ArrayList<>(reportes.size());
         double pesoTotal = 0.0;
 
         for (Reporte r : reportes) {
@@ -245,10 +271,11 @@ public class ConsensoService {
             return EstadoLocal.sinDatos(pesoTotal, activos.size());
         }
 
-        Integer nivelAforo = calcularAforo(activos);
-        Integer colaMin = calcularCola(activos);
-        BigDecimal precioEntrada = calcularPrecio(activos, true);
-        BigDecimal precioCopa = calcularPrecio(activos, false);
+        ParValorPeso[] buffer = new ParValorPeso[activos.size()];
+        Integer nivelAforo = calcularAforo(activos, buffer);
+        Integer colaMin = calcularCola(activos, buffer);
+        BigDecimal precioEntrada = calcularPrecio(activos, true, buffer);
+        BigDecimal precioCopa = calcularPrecio(activos, false, buffer);
         double f = fiabilidad(pesoTotal);
 
         return new EstadoLocal(nivelAforo, colaMin, precioEntrada, precioCopa, f, pesoTotal, activos.size());
@@ -262,54 +289,53 @@ public class ConsensoService {
         return r != null ? r.comoDouble() : 1.0;
     }
 
-    private Integer calcularAforo(List<ReporteConPeso> activos) {
-        List<Double> valores = new ArrayList<>();
-        List<Double> pesos = new ArrayList<>();
+    private Double medianaDeActivos(List<ReporteConPeso> activos, ParValorPeso[] buffer,
+                                    Function<Reporte, Number> extractor) {
+        int count = 0;
+        double totalPeso = 0.0;
+        double minVal = Double.POSITIVE_INFINITY;
+        double maxVal = Double.NEGATIVE_INFINITY;
         for (ReporteConPeso rp : activos) {
-            if (rp.reporte().getNivelAforo() != null) {
-                valores.add(rp.reporte().getNivelAforo().doubleValue());
-                pesos.add(rp.peso());
+            Number num = extractor.apply(rp.reporte());
+            if (num != null && rp.peso() > 0.0) {
+                double v = num.doubleValue();
+                if (v < minVal) minVal = v;
+                if (v > maxVal) maxVal = v;
+                buffer[count++] = new ParValorPeso(v, rp.peso());
+                totalPeso += rp.peso();
             }
         }
-        if (valores.isEmpty()) {
+        if (count == 0) {
             return null;
         }
-        int nivel = (int) Math.round(medianaPonderada(valores, pesos));
+        return calcularMedianaDesdeBuffer(buffer, count, totalPeso, minVal, maxVal);
+    }
+
+    private Integer calcularAforo(List<ReporteConPeso> activos, ParValorPeso[] buffer) {
+        Double mediana = medianaDeActivos(activos, buffer, Reporte::getNivelAforo);
+        if (mediana == null) {
+            return null;
+        }
+        int nivel = (int) Math.round(mediana);
         return Math.max(1, Math.min(5, nivel));
     }
 
-    private Integer calcularCola(List<ReporteConPeso> activos) {
-        List<Double> valores = new ArrayList<>();
-        List<Double> pesos = new ArrayList<>();
-        for (ReporteConPeso rp : activos) {
-            if (rp.reporte().getColaMin() != null) {
-                valores.add(rp.reporte().getColaMin().doubleValue());
-                pesos.add(rp.peso());
-            }
-        }
-        if (valores.isEmpty()) {
+    private Integer calcularCola(List<ReporteConPeso> activos, ParValorPeso[] buffer) {
+        Double mediana = medianaDeActivos(activos, buffer, Reporte::getColaMin);
+        if (mediana == null) {
             return null;
         }
         // RN-02: cola redondeada a pasos de 5 minutos
-        double mediana = medianaPonderada(valores, pesos);
         return (int) (Math.round(mediana / 5.0) * 5);
     }
 
-    private BigDecimal calcularPrecio(List<ReporteConPeso> activos, boolean esEntrada) {
-        List<Double> valores = new ArrayList<>();
-        List<Double> pesos = new ArrayList<>();
-        for (ReporteConPeso rp : activos) {
-            BigDecimal precio = esEntrada ? rp.reporte().getPrecioEntrada() : rp.reporte().getPrecioCopa();
-            if (precio != null) {
-                valores.add(precio.doubleValue());
-                pesos.add(rp.peso());
-            }
-        }
-        if (valores.isEmpty()) {
+    private BigDecimal calcularPrecio(List<ReporteConPeso> activos, boolean esEntrada, ParValorPeso[] buffer) {
+        Double mediana = medianaDeActivos(
+                activos, buffer, esEntrada ? Reporte::getPrecioEntrada : Reporte::getPrecioCopa);
+        if (mediana == null) {
             return null;
         }
         // RN-02: precios redondeados a 0,50 €
-        double mediana = medianaPonderada(valores, pesos);
         double redondeado = Math.round(mediana * 2.0) / 2.0;
         return BigDecimal.valueOf(redondeado).setScale(2, RoundingMode.HALF_UP);
     }

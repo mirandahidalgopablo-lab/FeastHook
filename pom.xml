@@ -20,7 +20,7 @@
         <mockito.version>5.17.0</mockito.version>
         <h2.version>2.3.232</h2.version>
         <jacoco.version>0.8.13</jacoco.version>
-        <spotbugs.version>4.9.3.0</spotbugs.version>
+        <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
     </properties>
 
     <dependencies>
@@ -133,14 +133,15 @@
                 </executions>
             </plugin>
             <plugin>
-                <groupId>com.github.spotbugs</groupId>
-                <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>${spotbugs.version}</version>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${checkstyle.plugin.version}</version>
                 <configuration>
-                    <effort>Default</effort>
-                    <threshold>Medium</threshold>
-                    <failOnError>false</failOnError>
-                    <xmlOutput>true</xmlOutput>
+                    <configLocation>google_checks.xml</configLocation>
+                    <encoding>UTF-8</encoding>
+                    <consoleOutput>true</consoleOutput>
+                    <failsOnError>false</failsOnError>
+                    <failOnViolation>false</failOnViolation>
                 </configuration>
             </plugin>
             <plugin>

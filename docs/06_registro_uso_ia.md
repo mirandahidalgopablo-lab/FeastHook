@@ -1,0 +1,16 @@
+# Registro de Uso de IA — Proyecto Integral III (FeastHook)
+
+**Alumno:** Pablo Miranda  
+**Módulo:** Proyecto Integral III — Pruebas y detección de errores (DAIA, Curso 2026/27)  
+**Asistente utilizado:** Antigravity (actuando como Helio, ingeniero senior de QA y seguridad)
+
+| Nº | Tarea | Objetivo | Resultado y decisión |
+| :---: | :--- | :--- | :--- |
+| 1 | Revisión previa del repositorio | Inspeccionar arquitectura, `pom.xml`, versión de Java, pruebas existentes y estado de Git antes de modificar archivos | Se identificó Maven 3.9.16 embebido en IntelliJ, JDK 25 con `--release 21`, ausencia de `.gitignore`, 1 clase de test previa (`ConsensoServiceTest`) y 13 repositorios JDBC con `PreparedStatement`. |
+| 2 | Estrategia y casos de prueba (Bloque 1) | Definir reglas de negocio y casos positivos, negativos y límite de `F1–F3`, revisando críticamente propuestas adicionales | Se redactaron 18 casos (`CP-01` a `CP-18`) en `docs/01_estrategia_pruebas.md`, añadiendo precisión decimal (`14.00 * 1.10`) y frontera `90 min`, y descartando concurrencia multi-hilo en MySQL real y TestFX por coste/determinismo. |
+| 3 | Configuración de JUnit 5, Mockito, H2 y JaCoCo | Habilitar pruebas unitarias, mocks, integración segura en memoria e informe de cobertura sin romper el build | Se configuró `pom.xml` con Mockito `5.17.0`, H2 `2.3.232` y JaCoCo `0.8.13`. Compilación y tests verificados correctamente en JDK 25 (`--release 21`). |
+| 4 | Implementación de suite automatizada | Cubrir las reglas críticas con unitarias, aislamiento Mockito e integración real JDBC | Se crearon 5 clases unitarias, 3 clases Mockito, 1 test adicional de cobertura y 1 integración completa en H2 (`38` pruebas totales, `0` fallos). |
+| 5 | Análisis de cobertura JaCoCo | Detectar huecos reales en servicios y modelos prioritarios | Primera ejecución reveló `TramoPrecioService` (`0 %`) y `AlertaService` sin cubrir `DISCREPANCIA_PRECIO`. Se añadió `ServiciosAdicionalesTest`, logrando `72,7–100 %` en los servicios del núcleo y guardando el informe en `docs/jacoco/`. |
+| 6 | Depuración del defecto IEEE 754 en `AlertaService` (3A) | Reproducir y corregir un bug real en límite exacto de `+10 %` sobre `14,00 €` (*Club Amor de Dios*) | Se reprodujo primero con test fallando (`alertaRepository.guardar` no invocado), se identificó la causa (`14.0 * 1.10 = 15.400000000000002`), se migró a `BigDecimal` y se verificó con el test de regresión en verde. |
+| 7 | Análisis estático del código (3B) | Configurar y ejecutar análisis estático compatible con el entorno | Se probó SpotBugs `4.9.3.0`, pero falló por incompatibilidad de ASM `9.7.1` con bytecode de runtime JDK 25 (version `69`). Se sustituyó de forma honesta por `maven-checkstyle-plugin` `3.6.0` (`google_checks.xml`), que analiza código fuente sin depender de la versión del runtime. |
+| 8 | Auditoría básica de seguridad en solo lectura (Bloque 4) | Revisar los 6 ámbitos obligatorios separando fallos confirmados de falsos positivos | Se confirmó IDOR en `TramoPrecioService.eliminar` (corregido y verificado con test), falta de `.gitignore` (creado), credenciales demo en `LoginController` (documentadas) y se descartó inyección SQL en repositorios parametrizados. |

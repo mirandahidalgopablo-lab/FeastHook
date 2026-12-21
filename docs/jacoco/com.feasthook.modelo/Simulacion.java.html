@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Simulacion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">Simulacion.java</span></div><h1>Simulacion.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public class Simulacion {
+
+    private Long id;
+    private Long adminId;
+    private long semilla;
+    private String parametrosJson;
+    private Instant inicio;
+    private Instant fin;
+    private EstadoSimulacion estado;
+    private BigDecimal errorMedioAforo;
+    private BigDecimal pctFranjasCorrectas;
+
+<span class="nc" id="L18">    public Simulacion() {</span>
+<span class="nc" id="L19">    }</span>
+
+    public Simulacion(Long id, Long adminId, long semilla, String parametrosJson, Instant inicio,
+                      Instant fin, EstadoSimulacion estado, BigDecimal errorMedioAforo,
+<span class="nc" id="L23">                      BigDecimal pctFranjasCorrectas) {</span>
+<span class="nc" id="L24">        this.id = id;</span>
+<span class="nc" id="L25">        this.adminId = adminId;</span>
+<span class="nc" id="L26">        this.semilla = semilla;</span>
+<span class="nc" id="L27">        this.parametrosJson = parametrosJson;</span>
+<span class="nc" id="L28">        this.inicio = inicio;</span>
+<span class="nc" id="L29">        this.fin = fin;</span>
+<span class="nc" id="L30">        this.estado = estado;</span>
+<span class="nc" id="L31">        this.errorMedioAforo = errorMedioAforo;</span>
+<span class="nc" id="L32">        this.pctFranjasCorrectas = pctFranjasCorrectas;</span>
+<span class="nc" id="L33">    }</span>
+
+    public Long getId() {
+<span class="nc" id="L36">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L40">        this.id = id;</span>
+<span class="nc" id="L41">    }</span>
+
+    public Long getAdminId() {
+<span class="nc" id="L44">        return adminId;</span>
+    }
+
+    public void setAdminId(Long adminId) {
+<span class="nc" id="L48">        this.adminId = adminId;</span>
+<span class="nc" id="L49">    }</span>
+
+    public long getSemilla() {
+<span class="nc" id="L52">        return semilla;</span>
+    }
+
+    public void setSemilla(long semilla) {
+<span class="nc" id="L56">        this.semilla = semilla;</span>
+<span class="nc" id="L57">    }</span>
+
+    public String getParametrosJson() {
+<span class="nc" id="L60">        return parametrosJson;</span>
+    }
+
+    public void setParametrosJson(String parametrosJson) {
+<span class="nc" id="L64">        this.parametrosJson = parametrosJson;</span>
+<span class="nc" id="L65">    }</span>
+
+    public Instant getInicio() {
+<span class="nc" id="L68">        return inicio;</span>
+    }
+
+    public void setInicio(Instant inicio) {
+<span class="nc" id="L72">        this.inicio = inicio;</span>
+<span class="nc" id="L73">    }</span>
+
+    public Instant getFin() {
+<span class="nc" id="L76">        return fin;</span>
+    }
+
+    public void setFin(Instant fin) {
+<span class="nc" id="L80">        this.fin = fin;</span>
+<span class="nc" id="L81">    }</span>
+
+    public EstadoSimulacion getEstado() {
+<span class="nc" id="L84">        return estado;</span>
+    }
+
+    public void setEstado(EstadoSimulacion estado) {
+<span class="nc" id="L88">        this.estado = estado;</span>
+<span class="nc" id="L89">    }</span>
+
+    public BigDecimal getErrorMedioAforo() {
+<span class="nc" id="L92">        return errorMedioAforo;</span>
+    }
+
+    public void setErrorMedioAforo(BigDecimal errorMedioAforo) {
+<span class="nc" id="L96">        this.errorMedioAforo = errorMedioAforo;</span>
+<span class="nc" id="L97">    }</span>
+
+    public BigDecimal getPctFranjasCorrectas() {
+<span class="nc" id="L100">        return pctFranjasCorrectas;</span>
+    }
+
+    public void setPctFranjasCorrectas(BigDecimal pctFranjasCorrectas) {
+<span class="nc" id="L104">        this.pctFranjasCorrectas = pctFranjasCorrectas;</span>
+<span class="nc" id="L105">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

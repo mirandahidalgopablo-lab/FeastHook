@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RelojSimulado.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.util</a> &gt; <span class="el_source">RelojSimulado.java</span></div><h1>RelojSimulado.java</h1><pre class="source lang-java linenums">package com.feasthook.util;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+
+/**
+ * Reloj controlable para ejecutar simulaciones de noche de forma determinista (RNF-06, CU-12).
+ */
+public class RelojSimulado extends Clock {
+
+    private final ZoneId zona;
+    private Instant instanteActual;
+
+<span class="nc" id="L17">    public RelojSimulado(Instant inicio, ZoneId zona) {</span>
+<span class="nc bnc" id="L18" title="All 4 branches missed.">        if (inicio == null || zona == null) {</span>
+<span class="nc" id="L19">            throw new IllegalArgumentException(&quot;El instante inicial y la zona horaria son obligatorios&quot;);</span>
+        }
+<span class="nc" id="L21">        this.instanteActual = inicio;</span>
+<span class="nc" id="L22">        this.zona = zona;</span>
+<span class="nc" id="L23">    }</span>
+
+    @Override
+    public ZoneId getZone() {
+<span class="nc" id="L27">        return zona;</span>
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+<span class="nc" id="L32">        return new RelojSimulado(instant(), zone);</span>
+    }
+
+    @Override
+    public synchronized Instant instant() {
+<span class="nc" id="L37">        return instanteActual;</span>
+    }
+
+    public synchronized void avanzar(Duration duracion) {
+<span class="nc bnc" id="L41" title="All 4 branches missed.">        if (duracion == null || duracion.isNegative()) {</span>
+<span class="nc" id="L42">            throw new IllegalArgumentException(&quot;La duración a avanzar no puede ser negativa&quot;);</span>
+        }
+<span class="nc" id="L44">        this.instanteActual = this.instanteActual.plus(duracion);</span>
+<span class="nc" id="L45">    }</span>
+
+    public synchronized void fijar(Instant instante) {
+<span class="nc bnc" id="L48" title="All 2 branches missed.">        if (instante == null) {</span>
+<span class="nc" id="L49">            throw new IllegalArgumentException(&quot;El instante no puede ser nulo&quot;);</span>
+        }
+<span class="nc" id="L51">        this.instanteActual = instante;</span>
+<span class="nc" id="L52">    }</span>
+
+    public synchronized ZonedDateTime ahoraZoned() {
+<span class="nc" id="L55">        return ZonedDateTime.ofInstant(instanteActual, zona);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

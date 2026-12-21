@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LocalService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">LocalService.java</span></div><h1>LocalService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.modelo.EventoNoche;
+import com.feasthook.modelo.Horario;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.TipoLocal;
+import com.feasthook.modelo.TramoPrecio;
+import com.feasthook.persistencia.EventoRepository;
+import com.feasthook.persistencia.HorarioRepository;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.TramoPrecioRepository;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Consultas y filtrado de locales, horarios, tramos de precio y eventos (RF-11, RF-12).
+ */
+public class LocalService {
+
+    private final LocalRepository localRepository;
+    private final HorarioRepository horarioRepository;
+    private final TramoPrecioRepository tramoPrecioRepository;
+    private final EventoRepository eventoRepository;
+    private final HorarioService horarioService;
+<span class="fc" id="L34">    private final Map&lt;Long, List&lt;Horario&gt;&gt; horariosCache = new ConcurrentHashMap&lt;&gt;();</span>
+    private volatile boolean cacheHorariosCargada;
+
+    public LocalService(LocalRepository localRepository,
+                        HorarioRepository horarioRepository,
+                        TramoPrecioRepository tramoPrecioRepository,
+                        EventoRepository eventoRepository,
+<span class="fc" id="L41">                        HorarioService horarioService) {</span>
+<span class="fc" id="L42">        this.localRepository = localRepository;</span>
+<span class="fc" id="L43">        this.horarioRepository = horarioRepository;</span>
+<span class="fc" id="L44">        this.tramoPrecioRepository = tramoPrecioRepository;</span>
+<span class="fc" id="L45">        this.eventoRepository = eventoRepository;</span>
+<span class="fc" id="L46">        this.horarioService = horarioService;</span>
+<span class="fc" id="L47">    }</span>
+
+    public List&lt;Local&gt; listarActivos() {
+<span class="nc" id="L50">        return localRepository.listarActivos();</span>
+    }
+
+    public Optional&lt;Local&gt; buscarPorId(long id) {
+<span class="nc" id="L54">        return localRepository.buscarPorId(id);</span>
+    }
+
+    public List&lt;Local&gt; filtrar(TipoLocal tipo, boolean soloAbiertos, ZonedDateTime ahora) {
+<span class="nc" id="L58">        List&lt;Local&gt; activos = localRepository.listarActivos();</span>
+<span class="nc" id="L59">        List&lt;Local&gt; resultado = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        for (Local local : activos) {</span>
+<span class="nc bnc" id="L61" title="All 4 branches missed.">            if (tipo != null &amp;&amp; local.getTipo() != tipo) {</span>
+<span class="nc" id="L62">                continue;</span>
+            }
+<span class="nc bnc" id="L64" title="All 4 branches missed.">            if (soloAbiertos &amp;&amp; !estaAbierto(local, ahora)) {</span>
+<span class="nc" id="L65">                continue;</span>
+            }
+<span class="nc" id="L67">            resultado.add(local);</span>
+<span class="nc" id="L68">        }</span>
+<span class="nc" id="L69">        return resultado;</span>
+    }
+
+    public boolean estaAbierto(Local local, ZonedDateTime ahora) {
+<span class="nc bnc" id="L73" title="All 4 branches missed.">        if (local == null || local.getId() == null) {</span>
+<span class="nc" id="L74">            return false;</span>
+        }
+<span class="nc" id="L76">        cargarHorariosSiFalta();</span>
+<span class="nc" id="L77">        List&lt;Horario&gt; horarios = horariosCache.getOrDefault(local.getId(), List.of());</span>
+<span class="nc" id="L78">        return horarioService.estaAbierto(local, horarios, ahora);</span>
+    }
+
+    public Optional&lt;Horario&gt; horarioVigente(long localId, ZonedDateTime ahora) {
+<span class="nc" id="L82">        cargarHorariosSiFalta();</span>
+<span class="nc" id="L83">        DayOfWeek diaNoche = horarioService.nocheOperativa(ahora.toLocalDateTime()).getDayOfWeek();</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">        for (Horario h : horariosCache.getOrDefault(localId, List.of())) {</span>
+<span class="nc bnc" id="L85" title="All 2 branches missed.">            if (h.getDia() == diaNoche) {</span>
+<span class="nc" id="L86">                return Optional.of(h);</span>
+            }
+<span class="nc" id="L88">        }</span>
+<span class="nc" id="L89">        return Optional.empty();</span>
+    }
+
+    public synchronized void invalidarHorarios(long localId) {
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        if (!cacheHorariosCargada) {</span>
+<span class="nc" id="L94">            return;</span>
+        }
+<span class="nc" id="L96">        List&lt;Horario&gt; actualizados = horarioRepository.listarPorLocal(localId);</span>
+<span class="nc bnc" id="L97" title="All 4 branches missed.">        if (actualizados == null || actualizados.isEmpty()) {</span>
+<span class="nc" id="L98">            horariosCache.remove(localId);</span>
+        } else {
+<span class="nc" id="L100">            horariosCache.put(localId, List.copyOf(actualizados));</span>
+        }
+<span class="nc" id="L102">    }</span>
+
+    private void cargarHorariosSiFalta() {
+<span class="nc bnc" id="L105" title="All 2 branches missed.">        if (cacheHorariosCargada) {</span>
+<span class="nc" id="L106">            return;</span>
+        }
+<span class="nc" id="L108">        synchronized (this) {</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            if (cacheHorariosCargada) {</span>
+<span class="nc" id="L110">                return;</span>
+            }
+<span class="nc" id="L112">            List&lt;Horario&gt; todos = horarioRepository.listarTodos();</span>
+<span class="nc" id="L113">            Map&lt;Long, List&lt;Horario&gt;&gt; agrupados = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">            if (todos != null) {</span>
+<span class="nc bnc" id="L115" title="All 2 branches missed.">                for (Horario h : todos) {</span>
+<span class="nc" id="L116">                    agrupados.computeIfAbsent(h.getLocalId(), k -&gt; new ArrayList&lt;&gt;()).add(h);</span>
+<span class="nc" id="L117">                }</span>
+            }
+<span class="nc" id="L119">            horariosCache.clear();</span>
+<span class="nc" id="L120">            agrupados.forEach((id, lista) -&gt; horariosCache.put(id, List.copyOf(lista)));</span>
+<span class="nc" id="L121">            cacheHorariosCargada = true;</span>
+<span class="nc" id="L122">        }</span>
+<span class="nc" id="L123">    }</span>
+
+    public Optional&lt;TramoPrecio&gt; tramoVigente(long localId, ZonedDateTime ahora) {
+<span class="fc" id="L126">        LocalDate noche = horarioService.nocheOperativa(ahora.toLocalDateTime());</span>
+<span class="fc" id="L127">        List&lt;TramoPrecio&gt; tramos = tramoPrecioRepository.listarPorLocalYDia(localId, noche.getDayOfWeek());</span>
+<span class="fc" id="L128">        LocalTime horaActual = ahora.toLocalTime();</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        for (TramoPrecio tramo : tramos) {</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">            if (tramo.contiene(horaActual)) {</span>
+<span class="fc" id="L131">                return Optional.of(tramo);</span>
+            }
+<span class="nc" id="L133">        }</span>
+<span class="nc" id="L134">        return Optional.empty();</span>
+    }
+
+    public List&lt;EventoNoche&gt; eventosDeLaNoche(long localId, ZonedDateTime ahora) {
+<span class="nc" id="L138">        LocalDate noche = horarioService.nocheOperativa(ahora.toLocalDateTime());</span>
+<span class="nc" id="L139">        return eventoRepository.listarPorLocalYFecha(localId, noche);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

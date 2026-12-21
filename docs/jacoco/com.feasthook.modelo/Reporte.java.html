@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Reporte.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">Reporte.java</span></div><h1>Reporte.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+
+public class Reporte {
+
+    private Long id;
+    private Long usuarioId;
+    private Long localId;
+    private Instant instante;
+    private LocalDate nocheOperativa;
+    private Integer nivelAforo;
+    private Integer colaMin;
+    private BigDecimal precioEntrada;
+    private BigDecimal precioCopa;
+    private double distanciaM;
+    private EstadoReporte estado;
+    private Long simulacionId;
+    private Boolean esMalicioso;
+
+<span class="nc" id="L24">    public Reporte() {</span>
+<span class="nc" id="L25">    }</span>
+
+    public Reporte(Long id, Long usuarioId, Long localId, Instant instante, LocalDate nocheOperativa,
+                   Integer nivelAforo, Integer colaMin, BigDecimal precioEntrada, BigDecimal precioCopa,
+<span class="fc" id="L29">                   double distanciaM, EstadoReporte estado, Long simulacionId, Boolean esMalicioso) {</span>
+<span class="fc" id="L30">        this.id = id;</span>
+<span class="fc" id="L31">        this.usuarioId = usuarioId;</span>
+<span class="fc" id="L32">        this.localId = localId;</span>
+<span class="fc" id="L33">        this.instante = instante;</span>
+<span class="fc" id="L34">        this.nocheOperativa = nocheOperativa;</span>
+<span class="fc" id="L35">        this.nivelAforo = nivelAforo;</span>
+<span class="fc" id="L36">        this.colaMin = colaMin;</span>
+<span class="fc" id="L37">        this.precioEntrada = precioEntrada;</span>
+<span class="fc" id="L38">        this.precioCopa = precioCopa;</span>
+<span class="fc" id="L39">        this.distanciaM = distanciaM;</span>
+<span class="fc" id="L40">        this.estado = estado;</span>
+<span class="fc" id="L41">        this.simulacionId = simulacionId;</span>
+<span class="fc" id="L42">        this.esMalicioso = esMalicioso;</span>
+<span class="fc" id="L43">    }</span>
+
+    public double edadMinutos(Instant ahora) {
+<span class="fc" id="L46">        return Duration.between(instante, ahora).toSeconds() / 60.0;</span>
+    }
+
+    // RN-02: solo intervienen los reportes en estado VALIDO o CONSENSUADO
+    public boolean cuentaParaConsenso() {
+<span class="fc bfc" id="L51" title="All 4 branches covered.">        return estado == EstadoReporte.VALIDO || estado == EstadoReporte.CONSENSUADO;</span>
+    }
+
+    public void cambiarEstado(EstadoReporte nuevo) {
+<span class="fc" id="L55">        this.estado = nuevo;</span>
+<span class="fc" id="L56">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L59">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L63">        this.id = id;</span>
+<span class="fc" id="L64">    }</span>
+
+    public Long getUsuarioId() {
+<span class="fc" id="L67">        return usuarioId;</span>
+    }
+
+    public void setUsuarioId(Long usuarioId) {
+<span class="nc" id="L71">        this.usuarioId = usuarioId;</span>
+<span class="nc" id="L72">    }</span>
+
+    public Long getLocalId() {
+<span class="fc" id="L75">        return localId;</span>
+    }
+
+    public void setLocalId(Long localId) {
+<span class="nc" id="L79">        this.localId = localId;</span>
+<span class="nc" id="L80">    }</span>
+
+    public Instant getInstante() {
+<span class="fc" id="L83">        return instante;</span>
+    }
+
+    public void setInstante(Instant instante) {
+<span class="nc" id="L87">        this.instante = instante;</span>
+<span class="nc" id="L88">    }</span>
+
+    public LocalDate getNocheOperativa() {
+<span class="fc" id="L91">        return nocheOperativa;</span>
+    }
+
+    public void setNocheOperativa(LocalDate nocheOperativa) {
+<span class="nc" id="L95">        this.nocheOperativa = nocheOperativa;</span>
+<span class="nc" id="L96">    }</span>
+
+    public Integer getNivelAforo() {
+<span class="fc" id="L99">        return nivelAforo;</span>
+    }
+
+    public void setNivelAforo(Integer nivelAforo) {
+<span class="nc" id="L103">        this.nivelAforo = nivelAforo;</span>
+<span class="nc" id="L104">    }</span>
+
+    public Integer getColaMin() {
+<span class="fc" id="L107">        return colaMin;</span>
+    }
+
+    public void setColaMin(Integer colaMin) {
+<span class="nc" id="L111">        this.colaMin = colaMin;</span>
+<span class="nc" id="L112">    }</span>
+
+    public BigDecimal getPrecioEntrada() {
+<span class="fc" id="L115">        return precioEntrada;</span>
+    }
+
+    public void setPrecioEntrada(BigDecimal precioEntrada) {
+<span class="nc" id="L119">        this.precioEntrada = precioEntrada;</span>
+<span class="nc" id="L120">    }</span>
+
+    public BigDecimal getPrecioCopa() {
+<span class="fc" id="L123">        return precioCopa;</span>
+    }
+
+    public void setPrecioCopa(BigDecimal precioCopa) {
+<span class="nc" id="L127">        this.precioCopa = precioCopa;</span>
+<span class="nc" id="L128">    }</span>
+
+    public double getDistanciaM() {
+<span class="fc" id="L131">        return distanciaM;</span>
+    }
+
+    public void setDistanciaM(double distanciaM) {
+<span class="nc" id="L135">        this.distanciaM = distanciaM;</span>
+<span class="nc" id="L136">    }</span>
+
+    public EstadoReporte getEstado() {
+<span class="fc" id="L139">        return estado;</span>
+    }
+
+    public void setEstado(EstadoReporte estado) {
+<span class="nc" id="L143">        this.estado = estado;</span>
+<span class="nc" id="L144">    }</span>
+
+    public Long getSimulacionId() {
+<span class="fc" id="L147">        return simulacionId;</span>
+    }
+
+    public void setSimulacionId(Long simulacionId) {
+<span class="nc" id="L151">        this.simulacionId = simulacionId;</span>
+<span class="nc" id="L152">    }</span>
+
+    public Boolean getEsMalicioso() {
+<span class="fc" id="L155">        return esMalicioso;</span>
+    }
+
+    public void setEsMalicioso(Boolean esMalicioso) {
+<span class="nc" id="L159">        this.esMalicioso = esMalicioso;</span>
+<span class="nc" id="L160">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HorarioService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">HorarioService.java</span></div><h1>HorarioService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.modelo.Horario;
+import com.feasthook.modelo.Local;
+import com.feasthook.persistencia.HorarioRepository;
+
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Calcula la noche operativa y determina si un local está abierto,
+ * teniendo en cuenta horarios que cruzan la medianoche (RN-05.1).
+ */
+public class HorarioService {
+
+    private final HorarioRepository horarioRepository;
+    private final LocalTime inicioNoche;
+    private final LocalTime finNoche;
+    private final ZoneId zonaHoraria;
+<span class="fc" id="L29">    private BooleanSupplier modoPrueba = () -&gt; false;</span>
+
+<span class="fc" id="L31">    public HorarioService(HorarioRepository horarioRepository, Configuracion config, ZoneId zonaHoraria) {</span>
+<span class="fc" id="L32">        this.horarioRepository = horarioRepository;</span>
+<span class="fc" id="L33">        this.inicioNoche = LocalTime.parse(config.texto(&quot;noche.inicio&quot;));</span>
+<span class="fc" id="L34">        this.finNoche = LocalTime.parse(config.texto(&quot;noche.fin&quot;));</span>
+<span class="fc" id="L35">        this.zonaHoraria = zonaHoraria;</span>
+<span class="fc" id="L36">    }</span>
+
+    public void setModoPrueba(BooleanSupplier modoPrueba) {
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        this.modoPrueba = modoPrueba != null ? modoPrueba : () -&gt; false;</span>
+<span class="fc" id="L40">    }</span>
+
+    /**
+     * RN-05.1: una noche operativa abarca desde noche.inicio (18:00) del día D
+     * hasta noche.fin (07:59) del día D+1.
+     */
+    public LocalDate nocheOperativa(LocalDateTime fechaHora) {
+<span class="fc" id="L47">        LocalTime hora = fechaHora.toLocalTime();</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (!hora.isAfter(finNoche)) {</span>
+<span class="fc" id="L49">            return fechaHora.toLocalDate().minusDays(1);</span>
+        }
+<span class="fc" id="L51">        return fechaHora.toLocalDate();</span>
+    }
+
+    public LocalDate nocheOperativa(Instant instante) {
+<span class="fc" id="L55">        return nocheOperativa(LocalDateTime.ofInstant(instante, zonaHoraria));</span>
+    }
+
+    public LocalTime getInicioNoche() {
+<span class="nc" id="L59">        return inicioNoche;</span>
+    }
+
+    public LocalTime getFinNoche() {
+<span class="nc" id="L63">        return finNoche;</span>
+    }
+
+    public boolean estaAbierto(Local local, ZonedDateTime ahora) {
+<span class="pc bpc" id="L67" title="2 of 4 branches missed.">        if (local == null || !local.isActivo()) {</span>
+<span class="nc" id="L68">            return false;</span>
+        }
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        if (modoPrueba.getAsBoolean()) {</span>
+<span class="nc" id="L71">            return true;</span>
+        }
+<span class="fc" id="L73">        Optional&lt;Horario&gt; horario = horarioVigente(local.getId(), ahora);</span>
+<span class="fc" id="L74">        return horario.map(h -&gt; h.contiene(ahora.toLocalTime())).orElse(false);</span>
+    }
+
+    public boolean estaAbierto(Local local, List&lt;Horario&gt; horarios, ZonedDateTime ahora) {
+<span class="fc bfc" id="L78" title="All 4 branches covered.">        if (local == null || !local.isActivo()) {</span>
+<span class="fc" id="L79">            return false;</span>
+        }
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (modoPrueba.getAsBoolean()) {</span>
+<span class="fc" id="L82">            return true;</span>
+        }
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (horarios == null) {</span>
+<span class="fc" id="L85">            return false;</span>
+        }
+<span class="fc" id="L87">        DayOfWeek diaNoche = nocheOperativa(ahora.toLocalDateTime()).getDayOfWeek();</span>
+<span class="fc" id="L88">        LocalTime horaActual = ahora.toLocalTime();</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        for (Horario h : horarios) {</span>
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">            if (h.getDia() == diaNoche &amp;&amp; h.contiene(horaActual)) {</span>
+<span class="fc" id="L91">                return true;</span>
+            }
+<span class="fc" id="L93">        }</span>
+<span class="fc" id="L94">        return false;</span>
+    }
+
+    public Optional&lt;Horario&gt; horarioVigente(long localId, ZonedDateTime ahora) {
+<span class="fc" id="L98">        DayOfWeek diaNoche = nocheOperativa(ahora.toLocalDateTime()).getDayOfWeek();</span>
+<span class="fc" id="L99">        return horarioRepository.buscarPorLocalYDia(localId, diaNoche);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

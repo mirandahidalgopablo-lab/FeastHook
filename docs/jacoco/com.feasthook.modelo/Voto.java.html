@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Voto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">Voto.java</span></div><h1>Voto.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public class Voto {
+
+    private Long id;
+    private Long reporteId;
+    private Long usuarioId;
+    private Instant instante;
+    private boolean confirma;
+    private BigDecimal peso;
+
+<span class="nc" id="L15">    public Voto() {</span>
+<span class="nc" id="L16">    }</span>
+
+<span class="fc" id="L18">    public Voto(Long id, Long reporteId, Long usuarioId, Instant instante, boolean confirma, BigDecimal peso) {</span>
+<span class="fc" id="L19">        this.id = id;</span>
+<span class="fc" id="L20">        this.reporteId = reporteId;</span>
+<span class="fc" id="L21">        this.usuarioId = usuarioId;</span>
+<span class="fc" id="L22">        this.instante = instante;</span>
+<span class="fc" id="L23">        this.confirma = confirma;</span>
+<span class="fc" id="L24">        this.peso = peso;</span>
+<span class="fc" id="L25">    }</span>
+
+    public Long getId() {
+<span class="nc" id="L28">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L32">        this.id = id;</span>
+<span class="fc" id="L33">    }</span>
+
+    public Long getReporteId() {
+<span class="fc" id="L36">        return reporteId;</span>
+    }
+
+    public void setReporteId(Long reporteId) {
+<span class="nc" id="L40">        this.reporteId = reporteId;</span>
+<span class="nc" id="L41">    }</span>
+
+    public Long getUsuarioId() {
+<span class="fc" id="L44">        return usuarioId;</span>
+    }
+
+    public void setUsuarioId(Long usuarioId) {
+<span class="nc" id="L48">        this.usuarioId = usuarioId;</span>
+<span class="nc" id="L49">    }</span>
+
+    public Instant getInstante() {
+<span class="fc" id="L52">        return instante;</span>
+    }
+
+    public void setInstante(Instant instante) {
+<span class="nc" id="L56">        this.instante = instante;</span>
+<span class="nc" id="L57">    }</span>
+
+    public boolean isConfirma() {
+<span class="fc" id="L60">        return confirma;</span>
+    }
+
+    public void setConfirma(boolean confirma) {
+<span class="nc" id="L64">        this.confirma = confirma;</span>
+<span class="nc" id="L65">    }</span>
+
+    public BigDecimal getPeso() {
+<span class="fc" id="L68">        return peso;</span>
+    }
+
+    public void setPeso(BigDecimal peso) {
+<span class="nc" id="L72">        this.peso = peso;</span>
+<span class="nc" id="L73">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReporteController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">ReporteController.java</span></div><h1>ReporteController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.EstadoReporte;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.servicio.DatosReporte;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.stage.Stage;
+
+import java.math.BigDecimal;
+
+/**
+ * Controlador del diálogo P-04 para enviar un reporte rápido en 3 interacciones (RNF-08).
+ */
+<span class="nc" id="L25">public class ReporteController {</span>
+
+    @FXML private Label lblTitulo;
+    @FXML private ToggleButton btnAforo1;
+    @FXML private ToggleButton btnAforo2;
+    @FXML private ToggleButton btnAforo3;
+    @FXML private ToggleButton btnAforo4;
+    @FXML private ToggleButton btnAforo5;
+    @FXML private ComboBox&lt;OpcionCola&gt; comboCola;
+    @FXML private TextField campoEntrada;
+    @FXML private TextField campoCopa;
+    @FXML private Label lblResultado;
+    @FXML private Button btnCancelar;
+    @FXML private Button btnEnviar;
+
+<span class="nc" id="L40">    private final ToggleGroup grupoAforo = new ToggleGroup();</span>
+    private AppContext contexto;
+    private Local local;
+    private Stage ventanaDialogo;
+    private Runnable alCompletar;
+
+    public void configurar(AppContext contexto, Local local, Stage ventanaDialogo, Runnable alCompletar) {
+<span class="nc" id="L47">        this.contexto = contexto;</span>
+<span class="nc" id="L48">        this.local = local;</span>
+<span class="nc" id="L49">        this.ventanaDialogo = ventanaDialogo;</span>
+<span class="nc" id="L50">        this.alCompletar = alCompletar;</span>
+
+<span class="nc" id="L52">        lblTitulo.setText(&quot;Reportar · &quot; + local.getNombre());</span>
+
+<span class="nc" id="L54">        configurarBotonesAforo();</span>
+<span class="nc" id="L55">        configurarSelectorCola();</span>
+
+<span class="nc" id="L57">        campoEntrada.textProperty().addListener((obs, a, b) -&gt; actualizarEstadoBotonEnviar());</span>
+<span class="nc" id="L58">        campoCopa.textProperty().addListener((obs, a, b) -&gt; actualizarEstadoBotonEnviar());</span>
+<span class="nc" id="L59">    }</span>
+
+    private void configurarBotonesAforo() {
+<span class="nc" id="L62">        ToggleButton[] botones = {btnAforo1, btnAforo2, btnAforo3, btnAforo4, btnAforo5};</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">        for (int i = 0; i &lt; botones.length; i++) {</span>
+<span class="nc" id="L64">            botones[i].setToggleGroup(grupoAforo);</span>
+<span class="nc" id="L65">            botones[i].setUserData(i + 1);</span>
+        }
+<span class="nc" id="L67">    }</span>
+
+    private void configurarSelectorCola() {
+<span class="nc" id="L70">        comboCola.getItems().add(new OpcionCola(&quot;Sin especificar&quot;, null));</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        for (int min = 0; min &lt;= 120; min += 5) {</span>
+<span class="nc" id="L72">            comboCola.getItems().add(new OpcionCola(min + &quot; min&quot;, min));</span>
+        }
+<span class="nc" id="L74">        comboCola.getSelectionModel().selectFirst();</span>
+<span class="nc" id="L75">    }</span>
+
+    @FXML
+    private void actualizarEstadoBotonEnviar() {
+<span class="nc bnc" id="L79" title="All 2 branches missed.">        boolean hayAforo = grupoAforo.getSelectedToggle() != null;</span>
+<span class="nc" id="L80">        OpcionCola cola = comboCola.getValue();</span>
+<span class="nc bnc" id="L81" title="All 4 branches missed.">        boolean hayCola = cola != null &amp;&amp; cola.minutos() != null;</span>
+<span class="nc bnc" id="L82" title="All 4 branches missed.">        boolean hayEntrada = campoEntrada.getText() != null &amp;&amp; !campoEntrada.getText().isBlank();</span>
+<span class="nc bnc" id="L83" title="All 4 branches missed.">        boolean hayCopa = campoCopa.getText() != null &amp;&amp; !campoCopa.getText().isBlank();</span>
+        // CL-01: el botón de enviar permanece desactivado hasta rellenar al menos un dato
+<span class="nc bnc" id="L85" title="All 8 branches missed.">        btnEnviar.setDisable(!(hayAforo || hayCola || hayEntrada || hayCopa));</span>
+<span class="nc" id="L86">    }</span>
+
+    @FXML
+    private void alEnviar() {
+<span class="nc" id="L90">        btnEnviar.setDisable(true);</span>
+        try {
+<span class="nc bnc" id="L92" title="All 2 branches missed.">            Integer aforo = grupoAforo.getSelectedToggle() != null</span>
+<span class="nc" id="L93">                    ? (Integer) grupoAforo.getSelectedToggle().getUserData()</span>
+<span class="nc" id="L94">                    : null;</span>
+<span class="nc" id="L95">            OpcionCola opcionCola = comboCola.getValue();</span>
+<span class="nc bnc" id="L96" title="All 2 branches missed.">            Integer cola = opcionCola != null ? opcionCola.minutos() : null;</span>
+<span class="nc" id="L97">            BigDecimal entrada = parsearPrecio(campoEntrada.getText(), &quot;precio de entrada&quot;);</span>
+<span class="nc" id="L98">            BigDecimal copa = parsearPrecio(campoCopa.getText(), &quot;precio de copa&quot;);</span>
+
+<span class="nc" id="L100">            DatosReporte datos = new DatosReporte(aforo, cola, entrada, copa);</span>
+<span class="nc" id="L101">            Reporte guardado = contexto.getReporteService().emitir(</span>
+<span class="nc" id="L102">                    contexto.getSesionActual().getUsuario(),</span>
+<span class="nc" id="L103">                    local.getId(),</span>
+<span class="nc" id="L104">                    contexto.getSesionActual().getUbicacionSimulada(),</span>
+<span class="nc" id="L105">                    contexto.getSesionActual().getPrecisionMetros(),</span>
+                    datos
+            );
+
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            if (guardado.getEstado() == EstadoReporte.VALIDO) {</span>
+<span class="nc" id="L110">                mostrarMensaje(&quot;Reporte válido: ya cuenta para el estado del local.&quot;, false);</span>
+            } else {
+<span class="nc" id="L112">                mostrarMensaje(&quot;Pendiente de confirmación: necesita que otros usuarios lo confirmen.&quot;, false);</span>
+            }
+<span class="nc bnc" id="L114" title="All 2 branches missed.">            if (alCompletar != null) {</span>
+<span class="nc" id="L115">                alCompletar.run();</span>
+            }
+<span class="nc" id="L117">        } catch (ReglaNegocioException e) {</span>
+<span class="nc" id="L118">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L119">            actualizarEstadoBotonEnviar();</span>
+<span class="nc" id="L120">        } catch (PersistenciaException e) {</span>
+<span class="nc" id="L121">            mostrarMensaje(&quot;Error al guardar el reporte en la base de datos.&quot;, true);</span>
+<span class="nc" id="L122">            actualizarEstadoBotonEnviar();</span>
+<span class="nc" id="L123">        }</span>
+<span class="nc" id="L124">    }</span>
+
+    // CL-03: acepta coma o punto (&quot;10,5&quot; y &quot;10.5&quot;) y rechaza texto no numérico
+    private BigDecimal parsearPrecio(String texto, String campo) {
+<span class="nc bnc" id="L128" title="All 4 branches missed.">        if (texto == null || texto.isBlank()) {</span>
+<span class="nc" id="L129">            return null;</span>
+        }
+<span class="nc" id="L131">        String normalizado = texto.trim().replace(',', '.');</span>
+        try {
+<span class="nc" id="L133">            return new BigDecimal(normalizado);</span>
+<span class="nc" id="L134">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L135">            throw new DatoInvalidoException(&quot;El &quot; + campo + &quot; debe ser un número válido (ej: 10,50)&quot;);</span>
+        }
+    }
+
+    @FXML
+    private void alCancelar() {
+<span class="nc" id="L141">        ventanaDialogo.close();</span>
+<span class="nc" id="L142">    }</span>
+
+    private void mostrarMensaje(String texto, boolean esError) {
+<span class="nc bnc" id="L145" title="All 2 branches missed.">        lblResultado.getStyleClass().setAll(esError ? &quot;error-label&quot; : &quot;exito-label&quot;);</span>
+<span class="nc" id="L146">        lblResultado.setText(texto);</span>
+<span class="nc" id="L147">        lblResultado.setVisible(true);</span>
+<span class="nc" id="L148">        lblResultado.setManaged(true);</span>
+<span class="nc" id="L149">    }</span>
+
+<span class="nc" id="L151">    private record OpcionCola(String etiqueta, Integer minutos) {</span>
+        @Override
+        public String toString() {
+<span class="nc" id="L154">            return etiqueta;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NivelAforo.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">NivelAforo.java</span></div><h1>NivelAforo.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+/**
+ * Representación visual y accesible (RNF-09) de cada nivel de aforo del 1 al 5.
+ */
+<span class="fc" id="L6">public enum NivelAforo {</span>
+
+<span class="fc" id="L8">    MUY_TRANQUILO(1, &quot;Tranquilo&quot;, &quot;●&quot;, &quot;#16a34a&quot;),</span>
+<span class="fc" id="L9">    TRANQUILO(2, &quot;Tranquilo&quot;, &quot;●&quot;, &quot;#16a34a&quot;),</span>
+<span class="fc" id="L10">    ANIMADO(3, &quot;Animado&quot;, &quot;◐&quot;, &quot;#ca8a04&quot;),</span>
+<span class="fc" id="L11">    LLENO(4, &quot;Lleno&quot;, &quot;◕&quot;, &quot;#ea580c&quot;),</span>
+<span class="fc" id="L12">    A_TOPE(5, &quot;A tope&quot;, &quot;!&quot;, &quot;#dc2626&quot;);</span>
+
+    private final int nivel;
+    private final String etiqueta;
+    private final String icono;
+    private final String colorHex;
+
+<span class="fc" id="L19">    NivelAforo(int nivel, String etiqueta, String icono, String colorHex) {</span>
+<span class="fc" id="L20">        this.nivel = nivel;</span>
+<span class="fc" id="L21">        this.etiqueta = etiqueta;</span>
+<span class="fc" id="L22">        this.icono = icono;</span>
+<span class="fc" id="L23">        this.colorHex = colorHex;</span>
+<span class="fc" id="L24">    }</span>
+
+    public static NivelAforo desdeNivel(int nivel) {
+<span class="pc bpc" id="L27" title="3 of 6 branches missed.">        return switch (nivel) {</span>
+<span class="nc" id="L28">            case 1 -&gt; MUY_TRANQUILO;</span>
+<span class="nc" id="L29">            case 2 -&gt; TRANQUILO;</span>
+<span class="nc" id="L30">            case 3 -&gt; ANIMADO;</span>
+<span class="fc" id="L31">            case 4 -&gt; LLENO;</span>
+<span class="fc" id="L32">            case 5 -&gt; A_TOPE;</span>
+<span class="fc" id="L33">            default -&gt; throw new IllegalArgumentException(&quot;Nivel de aforo fuera de rango (1-5): &quot; + nivel);</span>
+        };
+    }
+
+    public int getNivel() {
+<span class="nc" id="L38">        return nivel;</span>
+    }
+
+    public String getEtiqueta() {
+<span class="nc" id="L42">        return etiqueta;</span>
+    }
+
+    public String getIcono() {
+<span class="nc" id="L46">        return icono;</span>
+    }
+
+    public String getColorHex() {
+<span class="nc" id="L50">        return colorHex;</span>
+    }
+
+    public String textoMarcador() {
+<span class="fc" id="L54">        return nivel + &quot;/5 &quot; + etiqueta;</span>
+    }
+
+    public String textoFicha() {
+<span class="fc" id="L58">        return nivel + &quot;/5 · &quot; + etiqueta;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

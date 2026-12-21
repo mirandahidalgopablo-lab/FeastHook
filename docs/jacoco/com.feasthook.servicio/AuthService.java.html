@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">AuthService.java</span></div><h1>AuthService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.app.SesionActual;
+import com.feasthook.excepcion.CredencialesIncorrectasException;
+import com.feasthook.excepcion.CuentaSuspendidaException;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.modelo.EstadoCuenta;
+import com.feasthook.modelo.Reputacion;
+import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.Usuario;
+import com.feasthook.persistencia.UsuarioRepository;
+import org.mindrot.jbcrypt.BCrypt;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+/**
+ * Gestión de registro, autenticación BCrypt y sesión actual (RF-01, RF-02, RNF-01).
+ */
+public class AuthService {
+
+    private static final int COSTE_BCRYPT = 10;
+    private static final int LONGITUD_MIN_PASSWORD = 8;
+    private static final int MAX_INTENTOS_FALLIDOS = 5;
+<span class="fc" id="L30">    private static final Duration DURACION_BLOQUEO = Duration.ofMinutes(15);</span>
+<span class="fc" id="L31">    private static final Pattern PATRON_EMAIL = Pattern.compile(&quot;^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$&quot;);</span>
+
+    private final UsuarioRepository usuarioRepository;
+    private final SesionActual sesionActual;
+    private final Clock reloj;
+<span class="fc" id="L36">    private final Map&lt;String, EstadoIntentos&gt; intentosPorEmail = new HashMap&lt;&gt;();</span>
+
+<span class="fc" id="L38">    public AuthService(UsuarioRepository usuarioRepository, SesionActual sesionActual, Clock reloj) {</span>
+<span class="fc" id="L39">        this.usuarioRepository = usuarioRepository;</span>
+<span class="fc" id="L40">        this.sesionActual = sesionActual;</span>
+<span class="fc" id="L41">        this.reloj = reloj;</span>
+<span class="fc" id="L42">    }</span>
+
+    public Usuario registrar(String alias, String email, String password) {
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">        String aliasLimpio = alias == null ? &quot;&quot; : alias.trim();</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">        String emailLimpio = email == null ? &quot;&quot; : email.trim().toLowerCase();</span>
+
+<span class="pc bpc" id="L48" title="1 of 4 branches missed.">        if (aliasLimpio.length() &lt; 3 || aliasLimpio.length() &gt; 50) {</span>
+<span class="fc" id="L49">            throw new DatoInvalidoException(&quot;El alias debe tener entre 3 y 50 caracteres&quot;);</span>
+        }
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if (!PATRON_EMAIL.matcher(emailLimpio).matches()) {</span>
+<span class="fc" id="L52">            throw new DatoInvalidoException(&quot;El formato del correo electrónico no es válido&quot;);</span>
+        }
+        // CL-06: contraseña mínima de 8 caracteres en el registro
+<span class="pc bpc" id="L55" title="1 of 4 branches missed.">        if (password == null || password.length() &lt; LONGITUD_MIN_PASSWORD) {</span>
+<span class="fc" id="L56">            throw new DatoInvalidoException(&quot;La contraseña debe tener al menos &quot; + LONGITUD_MIN_PASSWORD + &quot; caracteres&quot;);</span>
+        }
+
+        // CL-07: mensaje genérico para no revelar qué alias o correo concreto existe
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (usuarioRepository.buscarPorEmail(emailLimpio).isPresent()</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">                || usuarioRepository.buscarPorAlias(aliasLimpio).isPresent()) {</span>
+<span class="fc" id="L62">            throw new DatoInvalidoException(&quot;No se ha podido completar el registro: el alias o el correo ya están en uso&quot;);</span>
+        }
+
+        // RNF-01: hash BCrypt con sal y coste 10
+<span class="fc" id="L66">        String hash = BCrypt.hashpw(password, BCrypt.gensalt(COSTE_BCRYPT));</span>
+<span class="fc" id="L67">        Usuario nuevo = new Usuario(</span>
+                null,
+                aliasLimpio,
+                emailLimpio,
+                hash,
+                Rol.USUARIO,
+<span class="fc" id="L73">                Reputacion.inicial(),</span>
+                EstadoCuenta.ACTIVA,
+                null,
+                false,
+                null,
+<span class="fc" id="L78">                reloj.instant()</span>
+        );
+<span class="fc" id="L80">        return usuarioRepository.guardar(nuevo);</span>
+    }
+
+    public Usuario iniciarSesion(String email, String password) {
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">        String emailLimpio = email == null ? &quot;&quot; : email.trim().toLowerCase();</span>
+<span class="pc bpc" id="L85" title="3 of 6 branches missed.">        if (emailLimpio.isEmpty() || password == null || password.isEmpty()) {</span>
+<span class="nc" id="L86">            throw new CredencialesIncorrectasException(&quot;Introduce tu correo y contraseña&quot;);</span>
+        }
+
+<span class="fc" id="L89">        Instant ahora = reloj.instant();</span>
+<span class="fc" id="L90">        EstadoIntentos estado = intentosPorEmail.get(emailLimpio);</span>
+<span class="fc bfc" id="L91" title="All 6 branches covered.">        if (estado != null &amp;&amp; estado.bloqueadoHasta != null &amp;&amp; ahora.isBefore(estado.bloqueadoHasta)) {</span>
+<span class="fc" id="L92">            throw new CredencialesIncorrectasException(</span>
+                    &quot;Demasiados intentos fallidos. Inténtalo de nuevo dentro de unos minutos&quot;);
+        }
+
+<span class="fc" id="L96">        Optional&lt;Usuario&gt; encontrado = usuarioRepository.buscarPorEmail(emailLimpio);</span>
+<span class="pc bpc" id="L97" title="1 of 4 branches missed.">        if (encontrado.isEmpty() || !BCrypt.checkpw(password, encontrado.get().getPasswordHash())) {</span>
+<span class="fc" id="L98">            registrarFallo(emailLimpio, ahora);</span>
+<span class="fc" id="L99">            throw new CredencialesIncorrectasException(&quot;Credenciales incorrectas&quot;);</span>
+        }
+
+<span class="fc" id="L102">        intentosPorEmail.remove(emailLimpio);</span>
+<span class="fc" id="L103">        Usuario usuario = encontrado.get();</span>
+
+        // CL-19: las cuentas suspendidas no pueden acceder
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (usuario.getEstado() == EstadoCuenta.SUSPENDIDA) {</span>
+<span class="fc" id="L107">            throw new CuentaSuspendidaException(usuario.getMotivoSuspension());</span>
+        }
+
+<span class="fc" id="L110">        sesionActual.iniciar(usuario);</span>
+<span class="fc" id="L111">        return usuario;</span>
+    }
+
+    public void cerrarSesion() {
+<span class="nc" id="L115">        sesionActual.cerrar();</span>
+<span class="nc" id="L116">    }</span>
+
+    private void registrarFallo(String email, Instant ahora) {
+<span class="fc" id="L119">        EstadoIntentos estado = intentosPorEmail.computeIfAbsent(email, k -&gt; new EstadoIntentos());</span>
+<span class="pc bpc" id="L120" title="3 of 4 branches missed.">        if (estado.bloqueadoHasta != null &amp;&amp; !ahora.isBefore(estado.bloqueadoHasta)) {</span>
+<span class="nc" id="L121">            estado.fallos = 0;</span>
+<span class="nc" id="L122">            estado.bloqueadoHasta = null;</span>
+        }
+<span class="fc" id="L124">        estado.fallos++;</span>
+        // CL-12: tras 5 fallos seguidos, bloqueo temporal de 15 minutos
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (estado.fallos &gt;= MAX_INTENTOS_FALLIDOS) {</span>
+<span class="fc" id="L127">            estado.bloqueadoHasta = ahora.plus(DURACION_BLOQUEO);</span>
+        }
+<span class="fc" id="L129">    }</span>
+
+    private static class EstadoIntentos {
+        int fallos;
+        Instant bloqueadoHasta;
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

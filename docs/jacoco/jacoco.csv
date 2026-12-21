@@ -1,0 +1,126 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+FeastHook,com.feasthook.app,Main,152,0,6,0,36,0,10,0,7,0
+FeastHook,com.feasthook.app,AppContext,586,0,10,0,91,0,42,0,37,0
+FeastHook,com.feasthook.app,SesionActual,48,9,4,0,16,3,11,2,9,2
+FeastHook,com.feasthook.excepcion,VotoDuplicadoException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,IntervaloMinimoException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,OperacionNoPermitidaException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,SolapeTramoException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,ReglaNegocioException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,CredencialesIncorrectasException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,DatoInvalidoException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,PersistenciaException,9,0,0,0,4,0,2,0,2,0
+FeastHook,com.feasthook.excepcion,PrecisionInsuficienteException,0,17,0,0,0,3,0,1,0,1
+FeastHook,com.feasthook.excepcion,LimiteVotosException,0,5,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,FueraDeGeocercaException,0,29,0,0,0,6,0,3,0,3
+FeastHook,com.feasthook.excepcion,DesplazamientoImposibleException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.excepcion,CuentaSuspendidaException,2,10,2,2,1,3,2,1,0,1
+FeastHook,com.feasthook.excepcion,LocalCerradoException,0,4,0,0,0,2,0,1,0,1
+FeastHook,com.feasthook.persistencia.jdbc,JdbcSupport,7,71,0,4,2,17,0,7,0,5
+FeastHook,com.feasthook.persistencia.jdbc,JdbcCambioReputacionRepository,14,145,1,3,4,37,1,4,0,3
+FeastHook,com.feasthook.persistencia.jdbc,JdbcTramoPrecioRepository,116,143,2,2,29,35,5,6,3,6
+FeastHook,com.feasthook.persistencia.jdbc,TransactionManager,29,88,5,7,15,32,5,8,1,6
+FeastHook,com.feasthook.persistencia.jdbc,JdbcLocalRepository,96,206,6,6,21,44,13,10,7,10
+FeastHook,com.feasthook.persistencia.jdbc,JdbcAlertaRepository,140,194,14,8,35,51,12,7,2,6
+FeastHook,com.feasthook.persistencia.jdbc,DataSourceProvider,51,0,2,0,15,0,4,0,3,0
+FeastHook,com.feasthook.persistencia.jdbc,JdbcFavoritoRepository,61,118,0,2,18,33,2,6,2,5
+FeastHook,com.feasthook.persistencia.jdbc,JdbcEstadoFranjaRepository,325,0,26,0,80,0,18,0,5,0
+FeastHook,com.feasthook.persistencia.jdbc,JdbcEventoRepository,168,12,4,0,42,4,10,1,8,1
+FeastHook,com.feasthook.persistencia.jdbc,JdbcSimulacionRepository,317,0,18,0,81,0,16,0,7,0
+FeastHook,com.feasthook.persistencia.jdbc,JdbcUsuarioRepository,206,361,15,15,47,76,20,18,7,16
+FeastHook,com.feasthook.persistencia.jdbc,JdbcUsuarioRepository.EntradaReputacion,0,9,0,0,0,1,0,1,0,1
+FeastHook,com.feasthook.persistencia.jdbc,JdbcHorarioRepository,168,157,6,6,43,39,9,5,4,4
+FeastHook,com.feasthook.persistencia.jdbc,JdbcReporteRepository,138,371,16,16,26,83,24,16,8,16
+FeastHook,com.feasthook.persistencia.jdbc,JdbcNotificacionRepository,54,162,2,4,16,41,3,5,1,4
+FeastHook,com.feasthook.persistencia.jdbc,JdbcVotoRepository,30,207,2,4,8,53,2,6,0,5
+FeastHook,com.feasthook.util,EstadoLocalCambiado,0,9,0,0,0,1,0,1,0,1
+FeastHook,com.feasthook.util,RelojAplicacion,73,0,8,0,24,0,10,0,6,0
+FeastHook,com.feasthook.util,RelojSimulado,65,0,10,0,18,0,12,0,7,0
+FeastHook,com.feasthook.util,EventBus,15,48,4,4,6,11,4,5,1,4
+FeastHook,com.feasthook.servicio,ConsensoService.ParValorPeso,0,9,0,0,0,1,0,1,0,1
+FeastHook,com.feasthook.servicio,ParametrosConsenso,0,61,0,0,0,11,0,2,0,2
+FeastHook,com.feasthook.servicio,AdminService,240,0,34,0,56,0,30,0,13,0
+FeastHook,com.feasthook.servicio,SimuladorNoche.ProgresoSimulacion,15,0,0,0,1,0,1,0,1,0
+FeastHook,com.feasthook.servicio,ReputacionService,26,106,7,5,7,27,7,3,1,3
+FeastHook,com.feasthook.servicio,PromotorService,165,0,22,0,36,0,20,0,9,0
+FeastHook,com.feasthook.servicio,ReporteService,202,538,41,45,38,109,31,30,5,13
+FeastHook,com.feasthook.servicio,ConsensoService,23,927,29,129,8,182,30,70,1,20
+FeastHook,com.feasthook.servicio,VotoService.ResultadoVoto,0,12,0,0,0,1,0,1,0,1
+FeastHook,com.feasthook.servicio,LocalService,224,56,34,2,51,14,28,2,10,2
+FeastHook,com.feasthook.servicio,SimuladorNoche.RegistroFranja,12,0,0,0,1,0,1,0,1,0
+FeastHook,com.feasthook.servicio,AlertaService,38,406,18,34,11,78,19,19,2,10
+FeastHook,com.feasthook.servicio,InformeEvaluacion,33,0,0,0,1,0,1,0,1,0
+FeastHook,com.feasthook.servicio,SimuladorNoche.PasoResultado,9,0,0,0,1,0,1,0,1,0
+FeastHook,com.feasthook.servicio,HorarioService,13,149,5,19,4,33,8,16,3,9
+FeastHook,com.feasthook.servicio,ReporteService.ResultadoEmision,0,9,0,0,0,1,0,1,0,1
+FeastHook,com.feasthook.servicio,Planificador,313,0,28,0,73,0,26,0,12,0
+FeastHook,com.feasthook.servicio,VotoService,30,359,6,26,3,77,11,15,5,5
+FeastHook,com.feasthook.servicio,FavoritoService,66,48,7,3,13,12,9,2,4,2
+FeastHook,com.feasthook.servicio,ConsensoService.ReporteConPeso,0,9,0,0,0,1,0,1,0,1
+FeastHook,com.feasthook.servicio,ValidadorAcceso,0,32,0,8,0,7,0,5,0,1
+FeastHook,com.feasthook.servicio,AuthService,26,232,13,31,5,46,13,16,1,6
+FeastHook,com.feasthook.servicio,TramoPrecioService,98,320,25,24,23,59,29,13,6,9
+FeastHook,com.feasthook.servicio,DatosReporte,0,31,0,8,0,2,0,6,0,2
+FeastHook,com.feasthook.servicio,SimuladorNoche,1333,0,108,0,264,0,77,0,23,0
+FeastHook,com.feasthook.servicio,GeocercaService,1,134,1,17,1,26,1,11,0,3
+FeastHook,com.feasthook.servicio,ParametrosSimulacion,145,0,26,0,20,0,15,0,2,0
+FeastHook,com.feasthook.modelo,NivelAforo,18,95,3,3,7,18,7,7,4,5
+FeastHook,com.feasthook.modelo,TipoLocal,3,32,0,0,1,7,1,2,1,2
+FeastHook,com.feasthook.modelo,PerfilSimulado,21,0,0,0,4,0,1,0,1,0
+FeastHook,com.feasthook.modelo,Notificacion,22,34,0,0,11,13,6,6,6,6
+FeastHook,com.feasthook.modelo,Reporte,51,110,0,4,26,34,13,20,13,18
+FeastHook,com.feasthook.modelo,Horario,22,79,1,13,11,19,7,14,6,8
+FeastHook,com.feasthook.modelo,Reputacion,0,97,0,12,0,21,0,12,0,6
+FeastHook,com.feasthook.modelo,Voto,26,40,0,0,13,15,7,7,7,7
+FeastHook,com.feasthook.modelo,EstadoCuenta,0,21,0,0,0,4,0,1,0,1
+FeastHook,com.feasthook.modelo,Local,31,55,0,0,16,20,8,10,8,10
+FeastHook,com.feasthook.modelo,Usuario,39,96,0,6,20,30,10,19,10,16
+FeastHook,com.feasthook.modelo,TramoPrecio,27,129,2,14,14,35,9,18,7,12
+FeastHook,com.feasthook.modelo,CambioReputacion,30,46,0,0,15,17,8,8,8,8
+FeastHook,com.feasthook.modelo,EventoNoche,56,0,0,0,24,0,12,0,12,0
+FeastHook,com.feasthook.modelo,Coordenada,0,112,0,14,0,17,0,9,0,2
+FeastHook,com.feasthook.modelo,Simulacion,96,0,0,0,40,0,20,0,20,0
+FeastHook,com.feasthook.modelo,EstadoSimulacion,21,0,0,0,4,0,1,0,1,0
+FeastHook,com.feasthook.modelo,Alerta,30,43,2,0,13,16,8,8,7,8
+FeastHook,com.feasthook.modelo,TipoAlerta,0,15,0,0,0,3,0,1,0,1
+FeastHook,com.feasthook.modelo,Rol,0,21,0,0,0,4,0,1,0,1
+FeastHook,com.feasthook.modelo,EstadoReporte,0,27,0,0,0,5,0,1,0,1
+FeastHook,com.feasthook.modelo,EstadoLocal,12,51,7,5,1,3,6,4,1,3
+FeastHook,com.feasthook.modelo,EstadoFranja,116,0,0,0,48,0,24,0,24,0
+FeastHook,com.feasthook.config,Configuracion,53,64,3,3,14,20,3,7,0,7
+FeastHook,com.feasthook.ui,SimuladorController.OpcionVelocidad,12,0,0,0,2,0,2,0,2,0
+FeastHook,com.feasthook.ui,PanelPlaceholderController,58,0,4,0,18,0,7,0,5,0
+FeastHook,com.feasthook.ui,SimuladorController,694,0,18,0,133,0,29,0,20,0
+FeastHook,com.feasthook.ui,MiActividadController,383,0,32,0,65,0,24,0,8,0
+FeastHook,com.feasthook.ui,AdminController.OpcionPromotor,12,0,0,0,2,0,2,0,2,0
+FeastHook,com.feasthook.ui,MapaController.new ListCell() {...},24,0,4,0,6,0,4,0,2,0
+FeastHook,com.feasthook.ui,AdminController,645,0,38,0,151,0,41,0,22,0
+FeastHook,com.feasthook.ui,MapaController,1015,0,82,0,231,0,69,0,28,0
+FeastHook,com.feasthook.ui,AlertasController.new ListCell() {...},25,0,4,0,7,0,4,0,2,0
+FeastHook,com.feasthook.ui,PromotorController.new ListCell() {...},34,0,6,0,7,0,5,0,2,0
+FeastHook,com.feasthook.ui,PromotorController.new ListCell() {...},56,0,4,0,6,0,4,0,2,0
+FeastHook,com.feasthook.ui,PromotorController.new ListCell() {...},18,0,4,0,4,0,4,0,2,0
+FeastHook,com.feasthook.ui,ReportesRecientesController.new ListCell() {...},25,0,4,0,7,0,4,0,2,0
+FeastHook,com.feasthook.ui,PromotorController.new ListCell() {...},45,0,4,0,5,0,4,0,2,0
+FeastHook,com.feasthook.ui,PromotorController.new ListCell() {...},18,0,4,0,4,0,4,0,2,0
+FeastHook,com.feasthook.ui,ReporteController.OpcionCola,12,0,0,0,2,0,2,0,2,0
+FeastHook,com.feasthook.ui,LoginController,232,0,12,0,66,0,15,0,9,0
+FeastHook,com.feasthook.ui,AdminController.new ListCell() {...},61,0,6,0,9,0,5,0,2,0
+FeastHook,com.feasthook.ui,AdminController.new ListCell() {...},32,0,6,0,7,0,5,0,2,0
+FeastHook,com.feasthook.ui,AdminController.new ListCell() {...},80,0,4,0,10,0,4,0,2,0
+FeastHook,com.feasthook.ui,AlertasController,322,0,26,0,71,0,22,0,9,0
+FeastHook,com.feasthook.ui,MapaController.PuenteJs,28,0,0,0,5,0,5,0,5,0
+FeastHook,com.feasthook.ui,PromotorController.OpcionDia,12,0,0,0,2,0,2,0,2,0
+FeastHook,com.feasthook.ui,PromotorController,746,0,53,0,168,0,53,0,24,0
+FeastHook,com.feasthook.ui,Navegador,135,0,10,0,37,0,12,0,7,0
+FeastHook,com.feasthook.ui,MiActividadController.new ListCell() {...},22,0,4,0,4,0,4,0,2,0
+FeastHook,com.feasthook.ui,MapaController.OpcionTipo,12,0,0,0,2,0,2,0,2,0
+FeastHook,com.feasthook.ui,ReporteController,363,0,40,0,69,0,31,0,11,0
+FeastHook,com.feasthook.ui,MapaController.MarcadorLocalDto,33,0,0,0,1,0,1,0,1,0
+FeastHook,com.feasthook.ui,SimuladorController.new ListCell() {...},65,0,8,0,9,0,6,0,2,0
+FeastHook,com.feasthook.ui,SimuladorController.new Task() {...},76,0,0,0,12,0,4,0,4,0
+FeastHook,com.feasthook.ui,SimuladorController.new ListCell() {...},18,0,4,0,4,0,4,0,2,0
+FeastHook,com.feasthook.ui,SimuladorController.new ListCell() {...},18,0,4,0,4,0,4,0,2,0
+FeastHook,com.feasthook.ui,SimuladorController.new ListCell() {...},22,0,4,0,4,0,4,0,2,0
+FeastHook,com.feasthook.ui,FichaLocalController,787,0,78,0,163,0,52,0,13,0
+FeastHook,com.feasthook.ui,ReportesRecientesController,498,0,52,0,92,0,40,0,14,0

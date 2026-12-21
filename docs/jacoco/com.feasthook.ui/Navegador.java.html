@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Navegador.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">Navegador.java</span></div><h1>Navegador.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.util.Objects;
+
+/**
+ * Gestiona la navegación entre pantallas cargando sus FXML e inyectando AppContext.
+ */
+public class Navegador {
+
+    private static final String CSS_OSCURO = &quot;/css/oscuro.css&quot;;
+
+    private final Stage ventana;
+    private final AppContext contexto;
+
+<span class="nc" id="L24">    public Navegador(Stage ventana, AppContext contexto) {</span>
+<span class="nc" id="L25">        this.ventana = ventana;</span>
+<span class="nc" id="L26">        this.contexto = contexto;</span>
+<span class="nc" id="L27">    }</span>
+
+    public void irALogin() {
+<span class="nc" id="L30">        cargar(&quot;/fxml/login.fxml&quot;, &quot;FeastHook · Iniciar sesión&quot;);</span>
+<span class="nc" id="L31">    }</span>
+
+    public void irAMapa() {
+<span class="nc" id="L34">        cargar(&quot;/fxml/mapa.fxml&quot;, &quot;FeastHook · Mapa de Sevilla&quot;);</span>
+<span class="nc" id="L35">    }</span>
+
+    public void irAMiActividad() {
+<span class="nc" id="L38">        cargar(&quot;/fxml/mi_actividad.fxml&quot;, &quot;FeastHook · Mi actividad&quot;);</span>
+<span class="nc" id="L39">    }</span>
+
+    public void irASimulador() {
+<span class="nc" id="L42">        cargar(&quot;/fxml/simulador.fxml&quot;, &quot;FeastHook · Simulador de noche&quot;);</span>
+<span class="nc" id="L43">    }</span>
+
+    public void irSegunRol(Usuario usuario) {
+<span class="nc bnc" id="L46" title="All 4 branches missed.">        if (usuario == null || usuario.getRol() == Rol.USUARIO) {</span>
+<span class="nc" id="L47">            irAMapa();</span>
+<span class="nc" id="L48">            return;</span>
+        }
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        if (usuario.getRol() == Rol.PROMOTOR) {</span>
+<span class="nc" id="L51">            cargar(&quot;/fxml/promotor.fxml&quot;, &quot;FeastHook · Panel del promotor&quot;);</span>
+<span class="nc" id="L52">            return;</span>
+        }
+<span class="nc" id="L54">        cargar(&quot;/fxml/admin.fxml&quot;, &quot;FeastHook · Panel de administración&quot;);</span>
+<span class="nc" id="L55">    }</span>
+
+    private &lt;T&gt; T cargar(String rutaFxml, String titulo) {
+        try {
+<span class="nc" id="L59">            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(</span>
+<span class="nc" id="L60">                    getClass().getResource(rutaFxml), &quot;No se encuentra &quot; + rutaFxml));</span>
+<span class="nc" id="L61">            Parent raiz = loader.load();</span>
+<span class="nc" id="L62">            Object controlador = loader.getController();</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">            if (controlador instanceof ControladorVista cv) {</span>
+<span class="nc" id="L64">                cv.inicializar(contexto, this);</span>
+            }
+
+<span class="nc" id="L67">            Scene escena = ventana.getScene();</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">            if (escena == null) {</span>
+<span class="nc" id="L69">                escena = new Scene(raiz, 1200, 800);</span>
+<span class="nc" id="L70">                escena.getStylesheets().add(Objects.requireNonNull(</span>
+<span class="nc" id="L71">                        getClass().getResource(CSS_OSCURO)).toExternalForm());</span>
+<span class="nc" id="L72">                ventana.setScene(escena);</span>
+            } else {
+<span class="nc" id="L74">                escena.setRoot(raiz);</span>
+            }
+<span class="nc" id="L76">            ventana.setTitle(titulo);</span>
+<span class="nc" id="L77">            return loader.getController();</span>
+<span class="nc" id="L78">        } catch (IOException e) {</span>
+<span class="nc" id="L79">            throw new IllegalStateException(&quot;No se pudo cargar la vista &quot; + rutaFxml, e);</span>
+        }
+    }
+
+    public interface ControladorVista {
+        void inicializar(AppContext contexto, Navegador navegador);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

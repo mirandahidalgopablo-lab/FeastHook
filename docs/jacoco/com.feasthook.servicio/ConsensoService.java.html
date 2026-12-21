@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConsensoService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">ConsensoService.java</span></div><h1>ConsensoService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.Reputacion;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Motor de consenso puro (sin dependencias de repositorios) para RN-02 y RN-03.
+ */
+public class ConsensoService {
+
+    private final ParametrosConsenso parametros;
+
+<span class="fc" id="L27">    public ConsensoService(ParametrosConsenso parametros) {</span>
+<span class="fc" id="L28">        this.parametros = parametros;</span>
+<span class="fc" id="L29">    }</span>
+
+    public ParametrosConsenso getParametros() {
+<span class="nc" id="L32">        return parametros;</span>
+    }
+
+    // RN-02: w(t) = 2^(-t / T½) si t &lt;= t_max; 0 si t &gt; t_max
+    public double peso(double edadMinutos) {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (edadMinutos &gt; parametros.tMaxMin()) {</span>
+<span class="fc" id="L38">            return 0.0;</span>
+        }
+<span class="fc" id="L40">        double edad = Math.max(0.0, edadMinutos);</span>
+<span class="fc" id="L41">        return Math.pow(2.0, -edad / parametros.vidaMediaMin());</span>
+    }
+
+    // RN-02: F = 1 - e^(-S / k)
+    public double fiabilidad(double pesoTotal) {
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (pesoTotal &lt;= 0.0) {</span>
+<span class="fc" id="L47">            return 0.0;</span>
+        }
+<span class="fc" id="L49">        return 1.0 - Math.exp(-pesoTotal / parametros.k());</span>
+    }
+
+    public double medianaPonderada(List&lt;Double&gt; valores, List&lt;Double&gt; pesos) {
+<span class="pc bpc" id="L53" title="1 of 8 branches missed.">        if (valores == null || pesos == null || valores.isEmpty() || valores.size() != pesos.size()) {</span>
+<span class="fc" id="L54">            throw new IllegalArgumentException(&quot;Las listas de valores y pesos deben tener el mismo tamaño y no estar vacías&quot;);</span>
+        }
+<span class="fc" id="L56">        int n = valores.size();</span>
+<span class="fc" id="L57">        ParValorPeso[] pares = new ParValorPeso[n];</span>
+<span class="fc" id="L58">        int positivos = 0;</span>
+<span class="fc" id="L59">        double totalPeso = 0.0;</span>
+<span class="fc" id="L60">        double minVal = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L61">        double maxVal = Double.NEGATIVE_INFINITY;</span>
+
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (int i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L64">            double p = pesos.get(i);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (p &gt; 0.0) {</span>
+<span class="fc" id="L66">                double v = valores.get(i);</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                if (v &lt; minVal) minVal = v;</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                if (v &gt; maxVal) maxVal = v;</span>
+<span class="fc" id="L69">                pares[positivos++] = new ParValorPeso(v, p);</span>
+<span class="fc" id="L70">                totalPeso += p;</span>
+            }
+        }
+<span class="fc" id="L73">        return calcularMedianaDesdeBuffer(pares, positivos, totalPeso, minVal, maxVal);</span>
+    }
+
+    private double calcularMedianaDesdeBuffer(ParValorPeso[] pares, int positivos,
+                                              double totalPeso, double minVal, double maxVal) {
+<span class="pc bpc" id="L78" title="1 of 4 branches missed.">        if (positivos == 0 || totalPeso &lt;= 0.0) {</span>
+<span class="fc" id="L79">            throw new IllegalArgumentException(&quot;No hay pesos positivos para calcular la mediana ponderada&quot;);</span>
+        }
+        // Atajo O(n): si solo hay un elemento o todos tienen el mismo valor, evita ordenar
+<span class="fc bfc" id="L82" title="All 4 branches covered.">        if (positivos == 1 || Double.compare(minVal, maxVal) == 0) {</span>
+<span class="fc" id="L83">            return pares[0].valor();</span>
+        }
+<span class="fc" id="L85">        Arrays.sort(pares, 0, positivos, Comparator.comparingDouble(ParValorPeso::valor));</span>
+
+<span class="fc" id="L87">        double mitad = totalPeso / 2.0;</span>
+<span class="fc" id="L88">        double acumulado = 0.0;</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        for (int i = 0; i &lt; positivos; i++) {</span>
+<span class="fc" id="L90">            acumulado += pares[i].peso();</span>
+<span class="pc bpc" id="L91" title="1 of 4 branches missed.">            if (Math.abs(acumulado - mitad) &lt; 1e-9 &amp;&amp; i + 1 &lt; positivos) {</span>
+<span class="fc" id="L92">                return (pares[i].valor() + pares[i + 1].valor()) / 2.0;</span>
+            }
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            if (acumulado &gt;= mitad) {</span>
+<span class="fc" id="L95">                return pares[i].valor();</span>
+            }
+        }
+<span class="nc" id="L98">        return pares[positivos - 1].valor();</span>
+    }
+
+    // RN-03: desviación absoluta mediana (MAD) respecto a la mediana M
+    public double mad(List&lt;Double&gt; valores, double mediana) {
+<span class="fc bfc" id="L103" title="All 4 branches covered.">        if (valores == null || valores.size() &lt;= 1) {</span>
+<span class="fc" id="L104">            return 0.0;</span>
+        }
+<span class="fc" id="L106">        int n = valores.size();</span>
+<span class="fc" id="L107">        double[] desviaciones = new double[n];</span>
+<span class="fc" id="L108">        double maxDesv = 0.0;</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        for (int i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L110">            double d = Math.abs(valores.get(i) - mediana);</span>
+<span class="fc" id="L111">            desviaciones[i] = d;</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">            if (d &gt; maxDesv) {</span>
+<span class="fc" id="L113">                maxDesv = d;</span>
+            }
+        }
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (maxDesv == 0.0) {</span>
+<span class="fc" id="L117">            return 0.0;</span>
+        }
+<span class="fc" id="L119">        Arrays.sort(desviaciones);</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (n % 2 == 1) {</span>
+<span class="fc" id="L121">            return desviaciones[n / 2];</span>
+        }
+<span class="fc" id="L123">        return (desviaciones[n / 2 - 1] + desviaciones[n / 2]) / 2.0;</span>
+    }
+
+    public boolean esAnomalo(Reporte nuevo, List&lt;Reporte&gt; previos, Reputacion reputacionAutor, Instant ahora) {
+<span class="fc" id="L127">        return esAnomalo(nuevo, previos, Collections.emptyMap(), reputacionAutor, ahora);</span>
+    }
+
+    /**
+     * RN-03: si hay &gt;= nMin reportes válidos recientes de autores distintos, aplica mediana ponderada + MAD
+     * con tolerancia mínima delta (evita MAD = 0). Si hay menos de nMin, marca como SOSPECHOSO si R &lt; umbral.
+     */
+    public boolean esAnomalo(Reporte nuevo, List&lt;Reporte&gt; previos, Map&lt;Long, Reputacion&gt; reputaciones,
+                             Reputacion reputacionAutor, Instant ahora) {
+<span class="fc" id="L136">        List&lt;ReporteConPeso&gt; activos = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L137">        Set&lt;Long&gt; autoresDistintos = new HashSet&lt;&gt;();</span>
+
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">        if (previos != null) {</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            for (Reporte r : previos) {</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">                if (!r.cuentaParaConsenso()) {</span>
+<span class="nc" id="L142">                    continue;</span>
+                }
+<span class="fc" id="L144">                double w = peso(r.edadMinutos(ahora));</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">                if (w &lt;= 0.0) {</span>
+<span class="nc" id="L146">                    continue;</span>
+                }
+<span class="fc" id="L148">                double rep = reputacionDe(r.getUsuarioId(), reputaciones);</span>
+<span class="fc" id="L149">                activos.add(new ReporteConPeso(r, w * rep));</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">                if (r.getUsuarioId() != null) {</span>
+<span class="fc" id="L151">                    autoresDistintos.add(r.getUsuarioId());</span>
+                }
+<span class="fc" id="L153">            }</span>
+        }
+
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (autoresDistintos.size() &lt; parametros.nMin()) {</span>
+<span class="pc bpc" id="L157" title="1 of 4 branches missed.">            return reputacionAutor != null &amp;&amp; reputacionAutor.comoDouble() &lt; parametros.umbralSospecha();</span>
+        }
+
+<span class="pc bpc" id="L160" title="1 of 4 branches missed.">        if (nuevo.getNivelAforo() != null &amp;&amp; esMagnitudAnomala(</span>
+<span class="fc" id="L161">                nuevo.getNivelAforo().doubleValue(), activos,</span>
+<span class="pc bpc" id="L162" title="1 of 2 branches missed.">                r -&gt; r.getNivelAforo() != null ? r.getNivelAforo().doubleValue() : null,</span>
+<span class="fc" id="L163">                parametros.toleranciaAforo())) {</span>
+<span class="fc" id="L164">            return true;</span>
+        }
+<span class="pc bpc" id="L166" title="1 of 4 branches missed.">        if (nuevo.getColaMin() != null &amp;&amp; esMagnitudAnomala(</span>
+<span class="fc" id="L167">                nuevo.getColaMin().doubleValue(), activos,</span>
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">                r -&gt; r.getColaMin() != null ? r.getColaMin().doubleValue() : null,</span>
+<span class="fc" id="L169">                parametros.toleranciaCola())) {</span>
+<span class="fc" id="L170">            return true;</span>
+        }
+<span class="pc bpc" id="L172" title="1 of 4 branches missed.">        if (nuevo.getPrecioEntrada() != null &amp;&amp; esMagnitudAnomala(</span>
+<span class="fc" id="L173">                nuevo.getPrecioEntrada().doubleValue(), activos,</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">                r -&gt; r.getPrecioEntrada() != null ? r.getPrecioEntrada().doubleValue() : null,</span>
+<span class="fc" id="L175">                parametros.toleranciaEntrada())) {</span>
+<span class="fc" id="L176">            return true;</span>
+        }
+<span class="fc" id="L178">        return false;</span>
+    }
+
+    private boolean esMagnitudAnomala(double valorNuevo, List&lt;ReporteConPeso&gt; activos,
+                                      Function&lt;Reporte, Double&gt; extractor, double toleranciaMinima) {
+<span class="fc" id="L183">        List&lt;Double&gt; valores = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L184">        List&lt;Double&gt; pesos = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L185">        Set&lt;Long&gt; autoresConDato = new HashSet&lt;&gt;();</span>
+
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        for (ReporteConPeso rp : activos) {</span>
+<span class="fc" id="L188">            Double v = extractor.apply(rp.reporte());</span>
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">            if (v != null) {</span>
+<span class="fc" id="L190">                valores.add(v);</span>
+<span class="fc" id="L191">                pesos.add(rp.peso());</span>
+<span class="pc bpc" id="L192" title="1 of 2 branches missed.">                if (rp.reporte().getUsuarioId() != null) {</span>
+<span class="fc" id="L193">                    autoresConDato.add(rp.reporte().getUsuarioId());</span>
+                }
+            }
+<span class="fc" id="L196">        }</span>
+<span class="pc bpc" id="L197" title="1 of 2 branches missed.">        if (autoresConDato.size() &lt; parametros.nMin()) {</span>
+<span class="nc" id="L198">            return false;</span>
+        }
+<span class="fc" id="L200">        double mediana = medianaPonderada(valores, pesos);</span>
+<span class="fc" id="L201">        double desviacion = mad(valores, mediana);</span>
+<span class="fc" id="L202">        double limite = Math.max(3.0 * desviacion, toleranciaMinima);</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        return Math.abs(valorNuevo - mediana) &gt; limite;</span>
+    }
+
+    /**
+     * RN-03.3: comprueba si dos reportes comparten al menos una magnitud
+     * y todas las magnitudes compartidas están dentro de la tolerancia δ.
+     */
+    public boolean dentroDeTolerancia(Reporte a, Reporte b) {
+<span class="pc bpc" id="L211" title="1 of 4 branches missed.">        if (a == null || b == null) {</span>
+<span class="fc" id="L212">            return false;</span>
+        }
+<span class="fc" id="L214">        boolean algunaCompartida = false;</span>
+<span class="pc bpc" id="L215" title="1 of 4 branches missed.">        if (a.getNivelAforo() != null &amp;&amp; b.getNivelAforo() != null) {</span>
+<span class="fc" id="L216">            algunaCompartida = true;</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            if (Math.abs(a.getNivelAforo() - b.getNivelAforo()) &gt; parametros.toleranciaAforo()) {</span>
+<span class="fc" id="L218">                return false;</span>
+            }
+        }
+<span class="pc bpc" id="L221" title="1 of 4 branches missed.">        if (a.getColaMin() != null &amp;&amp; b.getColaMin() != null) {</span>
+<span class="fc" id="L222">            algunaCompartida = true;</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">            if (Math.abs(a.getColaMin() - b.getColaMin()) &gt; parametros.toleranciaCola()) {</span>
+<span class="fc" id="L224">                return false;</span>
+            }
+        }
+<span class="pc bpc" id="L227" title="1 of 4 branches missed.">        if (a.getPrecioEntrada() != null &amp;&amp; b.getPrecioEntrada() != null) {</span>
+<span class="fc" id="L228">            algunaCompartida = true;</span>
+<span class="fc" id="L229">            double diff = Math.abs(a.getPrecioEntrada().doubleValue() - b.getPrecioEntrada().doubleValue());</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            if (diff &gt; parametros.toleranciaEntrada()) {</span>
+<span class="fc" id="L231">                return false;</span>
+            }
+        }
+<span class="pc bpc" id="L234" title="1 of 4 branches missed.">        if (a.getPrecioCopa() != null &amp;&amp; b.getPrecioCopa() != null) {</span>
+<span class="fc" id="L235">            algunaCompartida = true;</span>
+<span class="fc" id="L236">            double diff = Math.abs(a.getPrecioCopa().doubleValue() - b.getPrecioCopa().doubleValue());</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">            if (diff &gt; parametros.toleranciaEntrada()) {</span>
+<span class="fc" id="L238">                return false;</span>
+            }
+        }
+<span class="fc" id="L241">        return algunaCompartida;</span>
+    }
+
+    public EstadoLocal calcular(List&lt;Reporte&gt; reportes, Instant ahora) {
+<span class="fc" id="L245">        return calcular(reportes, Collections.emptyMap(), ahora);</span>
+    }
+
+    public EstadoLocal calcular(List&lt;Reporte&gt; reportes, Map&lt;Long, Reputacion&gt; reputaciones, Instant ahora) {
+<span class="pc bpc" id="L249" title="1 of 4 branches missed.">        if (reportes == null || reportes.isEmpty()) {</span>
+<span class="fc" id="L250">            return EstadoLocal.sinDatos(0.0, 0);</span>
+        }
+
+<span class="fc" id="L253">        List&lt;ReporteConPeso&gt; activos = new ArrayList&lt;&gt;(reportes.size());</span>
+<span class="fc" id="L254">        double pesoTotal = 0.0;</span>
+
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        for (Reporte r : reportes) {</span>
+<span class="fc bfc" id="L257" title="All 2 branches covered.">            if (!r.cuentaParaConsenso()) {</span>
+<span class="fc" id="L258">                continue;</span>
+            }
+<span class="fc" id="L260">            double w = peso(r.edadMinutos(ahora));</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            if (w &lt;= 0.0) {</span>
+<span class="fc" id="L262">                continue;</span>
+            }
+<span class="fc" id="L264">            double rep = reputacionDe(r.getUsuarioId(), reputaciones);</span>
+<span class="fc" id="L265">            double pesoEfectivo = w * rep;</span>
+<span class="fc" id="L266">            activos.add(new ReporteConPeso(r, pesoEfectivo));</span>
+<span class="fc" id="L267">            pesoTotal += pesoEfectivo;</span>
+<span class="fc" id="L268">        }</span>
+
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        if (pesoTotal &lt; parametros.sMin()) {</span>
+<span class="fc" id="L271">            return EstadoLocal.sinDatos(pesoTotal, activos.size());</span>
+        }
+
+<span class="fc" id="L274">        ParValorPeso[] buffer = new ParValorPeso[activos.size()];</span>
+<span class="fc" id="L275">        Integer nivelAforo = calcularAforo(activos, buffer);</span>
+<span class="fc" id="L276">        Integer colaMin = calcularCola(activos, buffer);</span>
+<span class="fc" id="L277">        BigDecimal precioEntrada = calcularPrecio(activos, true, buffer);</span>
+<span class="fc" id="L278">        BigDecimal precioCopa = calcularPrecio(activos, false, buffer);</span>
+<span class="fc" id="L279">        double f = fiabilidad(pesoTotal);</span>
+
+<span class="fc" id="L281">        return new EstadoLocal(nivelAforo, colaMin, precioEntrada, precioCopa, f, pesoTotal, activos.size());</span>
+    }
+
+    private double reputacionDe(Long usuarioId, Map&lt;Long, Reputacion&gt; reputaciones) {
+<span class="pc bpc" id="L285" title="2 of 4 branches missed.">        if (reputaciones == null || usuarioId == null) {</span>
+<span class="nc" id="L286">            return 1.0;</span>
+        }
+<span class="fc" id="L288">        Reputacion r = reputaciones.get(usuarioId);</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        return r != null ? r.comoDouble() : 1.0;</span>
+    }
+
+    private Double medianaDeActivos(List&lt;ReporteConPeso&gt; activos, ParValorPeso[] buffer,
+                                    Function&lt;Reporte, Number&gt; extractor) {
+<span class="fc" id="L294">        int count = 0;</span>
+<span class="fc" id="L295">        double totalPeso = 0.0;</span>
+<span class="fc" id="L296">        double minVal = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L297">        double maxVal = Double.NEGATIVE_INFINITY;</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">        for (ReporteConPeso rp : activos) {</span>
+<span class="fc" id="L299">            Number num = extractor.apply(rp.reporte());</span>
+<span class="pc bpc" id="L300" title="1 of 4 branches missed.">            if (num != null &amp;&amp; rp.peso() &gt; 0.0) {</span>
+<span class="fc" id="L301">                double v = num.doubleValue();</span>
+<span class="fc bfc" id="L302" title="All 2 branches covered.">                if (v &lt; minVal) minVal = v;</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">                if (v &gt; maxVal) maxVal = v;</span>
+<span class="fc" id="L304">                buffer[count++] = new ParValorPeso(v, rp.peso());</span>
+<span class="fc" id="L305">                totalPeso += rp.peso();</span>
+            }
+<span class="fc" id="L307">        }</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        if (count == 0) {</span>
+<span class="fc" id="L309">            return null;</span>
+        }
+<span class="fc" id="L311">        return calcularMedianaDesdeBuffer(buffer, count, totalPeso, minVal, maxVal);</span>
+    }
+
+    private Integer calcularAforo(List&lt;ReporteConPeso&gt; activos, ParValorPeso[] buffer) {
+<span class="fc" id="L315">        Double mediana = medianaDeActivos(activos, buffer, Reporte::getNivelAforo);</span>
+<span class="pc bpc" id="L316" title="1 of 2 branches missed.">        if (mediana == null) {</span>
+<span class="nc" id="L317">            return null;</span>
+        }
+<span class="fc" id="L319">        int nivel = (int) Math.round(mediana);</span>
+<span class="fc" id="L320">        return Math.max(1, Math.min(5, nivel));</span>
+    }
+
+    private Integer calcularCola(List&lt;ReporteConPeso&gt; activos, ParValorPeso[] buffer) {
+<span class="fc" id="L324">        Double mediana = medianaDeActivos(activos, buffer, Reporte::getColaMin);</span>
+<span class="pc bpc" id="L325" title="1 of 2 branches missed.">        if (mediana == null) {</span>
+<span class="nc" id="L326">            return null;</span>
+        }
+        // RN-02: cola redondeada a pasos de 5 minutos
+<span class="fc" id="L329">        return (int) (Math.round(mediana / 5.0) * 5);</span>
+    }
+
+    private BigDecimal calcularPrecio(List&lt;ReporteConPeso&gt; activos, boolean esEntrada, ParValorPeso[] buffer) {
+<span class="fc" id="L333">        Double mediana = medianaDeActivos(</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">                activos, buffer, esEntrada ? Reporte::getPrecioEntrada : Reporte::getPrecioCopa);</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        if (mediana == null) {</span>
+<span class="fc" id="L336">            return null;</span>
+        }
+        // RN-02: precios redondeados a 0,50 €
+<span class="fc" id="L339">        double redondeado = Math.round(mediana * 2.0) / 2.0;</span>
+<span class="fc" id="L340">        return BigDecimal.valueOf(redondeado).setScale(2, RoundingMode.HALF_UP);</span>
+    }
+
+<span class="fc" id="L343">    private record ParValorPeso(double valor, double peso) {</span>
+    }
+
+<span class="fc" id="L346">    private record ReporteConPeso(Reporte reporte, double peso) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

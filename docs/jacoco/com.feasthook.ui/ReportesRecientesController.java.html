@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReportesRecientesController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">ReportesRecientesController.java</span></div><h1>ReportesRecientesController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.EstadoReporte;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Controlador de la pantalla P-05: lista de reportes recientes sin alias (RNF-03)
+ * con botones para confirmar o desmentir (CU-06, RN-04).
+ */
+<span class="nc" id="L29">public class ReportesRecientesController {</span>
+
+    @FXML private Label lblTitulo;
+    @FXML private ListView&lt;Reporte&gt; listaReportes;
+    @FXML private Label lblMensaje;
+
+    private AppContext contexto;
+    private Local local;
+    private Stage ventanaDialogo;
+    private Runnable alCambiarCallback;
+
+    public void configurar(AppContext contexto, Local local, Stage ventanaDialogo, Runnable alCambiarCallback) {
+<span class="nc" id="L41">        this.contexto = contexto;</span>
+<span class="nc" id="L42">        this.local = local;</span>
+<span class="nc" id="L43">        this.ventanaDialogo = ventanaDialogo;</span>
+<span class="nc" id="L44">        this.alCambiarCallback = alCambiarCallback;</span>
+
+<span class="nc" id="L46">        lblTitulo.setText(&quot;Reportes recientes · &quot; + local.getNombre());</span>
+<span class="nc" id="L47">        configurarCeldas();</span>
+<span class="nc" id="L48">        cargarReportes();</span>
+<span class="nc" id="L49">    }</span>
+
+    private void configurarCeldas() {
+<span class="nc" id="L52">        listaReportes.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Reporte r, boolean empty) {
+<span class="nc" id="L55">                super.updateItem(r, empty);</span>
+<span class="nc bnc" id="L56" title="All 4 branches missed.">                if (empty || r == null) {</span>
+<span class="nc" id="L57">                    setGraphic(null);</span>
+<span class="nc" id="L58">                    return;</span>
+                }
+<span class="nc" id="L60">                setGraphic(crearFilaReporte(r));</span>
+<span class="nc" id="L61">            }</span>
+        });
+<span class="nc" id="L63">    }</span>
+
+    private HBox crearFilaReporte(Reporte r) {
+<span class="nc" id="L66">        Instant ahora = contexto.getReloj().instant();</span>
+<span class="nc" id="L67">        long mins = Math.max(0, Math.round(r.edadMinutos(ahora)));</span>
+<span class="nc" id="L68">        double saldo = contexto.getVotoService().calcularSaldo(r.getId());</span>
+
+<span class="nc" id="L70">        Label cabecera = new Label(String.format(&quot;Hace %d min · %s · Saldo votos: %+.2f&quot;,</span>
+<span class="nc" id="L71">                mins, r.getEstado().name(), saldo));</span>
+<span class="nc" id="L72">        cabecera.getStyleClass().add(&quot;etiqueta-campo&quot;);</span>
+
+<span class="nc" id="L74">        Label valores = new Label(formatearValores(r));</span>
+<span class="nc" id="L75">        valores.getStyleClass().add(&quot;subtitulo&quot;);</span>
+<span class="nc" id="L76">        valores.setWrapText(true);</span>
+
+<span class="nc" id="L78">        VBox info = new VBox(4, cabecera, valores);</span>
+<span class="nc" id="L79">        HBox.setHgrow(info, Priority.ALWAYS);</span>
+
+<span class="nc" id="L81">        Button btnConfirmar = new Button(&quot;👍&quot;);</span>
+<span class="nc" id="L82">        btnConfirmar.getStyleClass().add(&quot;boton-secundario&quot;);</span>
+<span class="nc" id="L83">        btnConfirmar.setOnAction(e -&gt; emitirVoto(r.getId(), true));</span>
+
+<span class="nc" id="L85">        Button btnDesmentir = new Button(&quot;👎&quot;);</span>
+<span class="nc" id="L86">        btnDesmentir.getStyleClass().add(&quot;boton-secundario&quot;);</span>
+<span class="nc" id="L87">        btnDesmentir.setOnAction(e -&gt; emitirVoto(r.getId(), false));</span>
+
+<span class="nc" id="L89">        Usuario actual = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L90" title="All 4 branches missed.">        boolean esPropio = actual != null &amp;&amp; r.getUsuarioId().equals(actual.getId());</span>
+<span class="nc bnc" id="L91" title="All 4 branches missed.">        boolean yaVotado = actual != null &amp;&amp; contexto.getVotoService().yaVoto(r.getId(), actual.getId());</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        boolean resuelto = r.getEstado() == EstadoReporte.CONSENSUADO</span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">                || r.getEstado() == EstadoReporte.DESCARTADO;</span>
+
+<span class="nc bnc" id="L95" title="All 6 branches missed.">        if (esPropio || yaVotado || resuelto) {</span>
+<span class="nc" id="L96">            btnConfirmar.setDisable(true);</span>
+<span class="nc" id="L97">            btnDesmentir.setDisable(true);</span>
+        }
+
+<span class="nc" id="L100">        Region espacio = new Region();</span>
+<span class="nc" id="L101">        HBox.setHgrow(espacio, Priority.SOMETIMES);</span>
+<span class="nc" id="L102">        HBox fila = new HBox(10, info, btnConfirmar, btnDesmentir);</span>
+<span class="nc" id="L103">        fila.setAlignment(Pos.CENTER_LEFT);</span>
+<span class="nc" id="L104">        return fila;</span>
+    }
+
+    private String formatearValores(Reporte r) {
+<span class="nc" id="L108">        StringBuilder sb = new StringBuilder();</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        if (r.getNivelAforo() != null) {</span>
+<span class="nc" id="L110">            sb.append(&quot;Aforo &quot;).append(r.getNivelAforo()).append(&quot;/5&quot;);</span>
+        }
+<span class="nc bnc" id="L112" title="All 2 branches missed.">        if (r.getColaMin() != null) {</span>
+<span class="nc bnc" id="L113" title="All 2 branches missed.">            if (!sb.isEmpty()) sb.append(&quot; · &quot;);</span>
+<span class="nc" id="L114">            sb.append(&quot;Cola &quot;).append(r.getColaMin()).append(&quot; min&quot;);</span>
+        }
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        if (r.getPrecioEntrada() != null) {</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">            if (!sb.isEmpty()) sb.append(&quot; · &quot;);</span>
+<span class="nc" id="L118">            sb.append(String.format(&quot;Entrada %.2f €&quot;, r.getPrecioEntrada()));</span>
+        }
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        if (r.getPrecioCopa() != null) {</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">            if (!sb.isEmpty()) sb.append(&quot; · &quot;);</span>
+<span class="nc" id="L122">            sb.append(String.format(&quot;Copa %.2f €&quot;, r.getPrecioCopa()));</span>
+        }
+<span class="nc" id="L124">        return sb.toString();</span>
+    }
+
+    private void emitirVoto(long reporteId, boolean confirma) {
+<span class="nc" id="L128">        limpiarMensaje();</span>
+<span class="nc bnc" id="L129" title="All 6 branches missed.">        if (contexto.getSesionActual().isModoPrueba() &amp;&amp; local != null &amp;&amp; local.getUbicacion() != null) {</span>
+<span class="nc" id="L130">            var actual = contexto.getSesionActual().getUbicacionSimulada();</span>
+<span class="nc bnc" id="L131" title="All 4 branches missed.">            if (actual == null || actual.distanciaMetros(local.getUbicacion()) &gt; 150.0) {</span>
+<span class="nc" id="L132">                contexto.getSesionActual().establecerUbicacion(local.getUbicacion(), 15.0);</span>
+            }
+        }
+        try {
+<span class="nc" id="L136">            contexto.getVotoService().votar(</span>
+<span class="nc" id="L137">                    contexto.getSesionActual().getUsuario(),</span>
+                    reporteId,
+<span class="nc" id="L139">                    contexto.getSesionActual().getUbicacionSimulada(),</span>
+<span class="nc" id="L140">                    contexto.getSesionActual().getPrecisionMetros(),</span>
+                    confirma
+            );
+<span class="nc bnc" id="L143" title="All 2 branches missed.">            mostrarMensaje(confirma ? &quot;Confirmación registrada.&quot; : &quot;Desmentido registrado.&quot;, false);</span>
+<span class="nc" id="L144">            cargarReportes();</span>
+<span class="nc bnc" id="L145" title="All 2 branches missed.">            if (alCambiarCallback != null) {</span>
+<span class="nc" id="L146">                alCambiarCallback.run();</span>
+            }
+<span class="nc" id="L148">        } catch (ReglaNegocioException e) {</span>
+<span class="nc" id="L149">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L150">            cargarReportes();</span>
+<span class="nc" id="L151">        } catch (PersistenciaException e) {</span>
+<span class="nc" id="L152">            mostrarMensaje(&quot;Error de base de datos al registrar el voto.&quot;, true);</span>
+<span class="nc" id="L153">        }</span>
+<span class="nc" id="L154">    }</span>
+
+    @FXML
+    protected void cargarReportes() {
+<span class="nc" id="L158">        List&lt;Reporte&gt; recientes = contexto.getReporteService().recientesDeLocalEnNoche(local.getId())</span>
+<span class="nc" id="L159">                .stream()</span>
+<span class="nc bnc" id="L160" title="All 2 branches missed.">                .filter(r -&gt; r.getEstado() != EstadoReporte.DESCARTADO)</span>
+<span class="nc" id="L161">                .toList();</span>
+<span class="nc" id="L162">        listaReportes.getItems().setAll(recientes);</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">        if (recientes.isEmpty()) {</span>
+<span class="nc" id="L164">            mostrarMensaje(&quot;No hay reportes recientes activos para este local.&quot;, false);</span>
+        }
+<span class="nc" id="L166">    }</span>
+
+    @FXML
+    private void alCerrar() {
+<span class="nc" id="L170">        ventanaDialogo.close();</span>
+<span class="nc" id="L171">    }</span>
+
+    private void mostrarMensaje(String texto, boolean esError) {
+<span class="nc bnc" id="L174" title="All 2 branches missed.">        lblMensaje.getStyleClass().setAll(esError ? &quot;error-label&quot; : &quot;exito-label&quot;);</span>
+<span class="nc" id="L175">        lblMensaje.setText(texto);</span>
+<span class="nc" id="L176">        lblMensaje.setVisible(true);</span>
+<span class="nc" id="L177">        lblMensaje.setManaged(true);</span>
+<span class="nc" id="L178">    }</span>
+
+    private void limpiarMensaje() {
+<span class="nc" id="L181">        lblMensaje.setVisible(false);</span>
+<span class="nc" id="L182">        lblMensaje.setManaged(false);</span>
+<span class="nc" id="L183">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

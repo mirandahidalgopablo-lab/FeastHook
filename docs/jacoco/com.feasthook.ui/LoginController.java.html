@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LoginController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">LoginController.java</span></div><h1>LoginController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXML;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextField;
+
+/**
+ * Controlador de la pantalla P-01 (inicio de sesión, registro y acceso como invitado).
+ */
+<span class="nc" id="L17">public class LoginController implements Navegador.ControladorVista {</span>
+
+    @FXML private TabPane pestanas;
+    @FXML private TextField campoLoginEmail;
+    @FXML private PasswordField campoLoginPassword;
+    @FXML private TextField campoRegAlias;
+    @FXML private TextField campoRegEmail;
+    @FXML private PasswordField campoRegPassword;
+    @FXML private PasswordField campoRegRepetir;
+    @FXML private Label lblMensaje;
+
+    private AppContext contexto;
+    private Navegador navegador;
+
+    @Override
+    public void inicializar(AppContext contexto, Navegador navegador) {
+<span class="nc" id="L33">        this.contexto = contexto;</span>
+<span class="nc" id="L34">        this.navegador = navegador;</span>
+<span class="nc" id="L35">        pestanas.getSelectionModel().selectedItemProperty().addListener((obs, a, b) -&gt; limpiarMensaje());</span>
+<span class="nc" id="L36">    }</span>
+
+    @FXML
+    private void alIniciarSesion() {
+<span class="nc" id="L40">        limpiarMensaje();</span>
+        try {
+<span class="nc" id="L42">            contexto.setModoPrueba(false);</span>
+<span class="nc" id="L43">            Usuario usuario = contexto.getAuthService().iniciarSesion(</span>
+<span class="nc" id="L44">                    campoLoginEmail.getText(),</span>
+<span class="nc" id="L45">                    campoLoginPassword.getText());</span>
+<span class="nc" id="L46">            navegador.irSegunRol(usuario);</span>
+<span class="nc" id="L47">        } catch (ReglaNegocioException e) {</span>
+<span class="nc" id="L48">            mostrarError(e.getMessage());</span>
+<span class="nc" id="L49">        } catch (PersistenciaException e) {</span>
+<span class="nc" id="L50">            mostrarError(&quot;No se ha podido conectar con la base de datos&quot;);</span>
+<span class="nc" id="L51">        }</span>
+<span class="nc" id="L52">    }</span>
+
+    @FXML
+    private void alEntrarModoPrueba() {
+<span class="nc" id="L56">        limpiarMensaje();</span>
+        try {
+<span class="nc" id="L58">            contexto.setModoPrueba(true);</span>
+<span class="nc bnc" id="L59" title="All 4 branches missed.">            String email = campoLoginEmail.getText() != null &amp;&amp; !campoLoginEmail.getText().isBlank()</span>
+<span class="nc" id="L60">                    ? campoLoginEmail.getText().trim()</span>
+<span class="nc" id="L61">                    : &quot;pablo@feasthook.es&quot;;</span>
+<span class="nc bnc" id="L62" title="All 4 branches missed.">            String pass = campoLoginPassword.getText() != null &amp;&amp; !campoLoginPassword.getText().isBlank()</span>
+<span class="nc" id="L63">                    ? campoLoginPassword.getText()</span>
+<span class="nc" id="L64">                    : &quot;1234&quot;;</span>
+<span class="nc" id="L65">            Usuario usuario = contexto.getAuthService().iniciarSesion(email, pass);</span>
+<span class="nc" id="L66">            contexto.getSesionActual().establecerUbicacion(new Coordenada(37.3992, -5.9936), 15.0);</span>
+<span class="nc" id="L67">            navegador.irAMapa();</span>
+<span class="nc" id="L68">        } catch (ReglaNegocioException e) {</span>
+<span class="nc" id="L69">            contexto.setModoPrueba(false);</span>
+<span class="nc" id="L70">            mostrarError(e.getMessage());</span>
+<span class="nc" id="L71">        } catch (PersistenciaException e) {</span>
+<span class="nc" id="L72">            contexto.setModoPrueba(false);</span>
+<span class="nc" id="L73">            mostrarError(&quot;No se ha podido conectar con la base de datos&quot;);</span>
+<span class="nc" id="L74">        }</span>
+<span class="nc" id="L75">    }</span>
+
+    @FXML
+    private void alRegistrarse() {
+<span class="nc" id="L79">        limpiarMensaje();</span>
+<span class="nc" id="L80">        String pass = campoRegPassword.getText();</span>
+<span class="nc" id="L81">        String rep = campoRegRepetir.getText();</span>
+<span class="nc bnc" id="L82" title="All 4 branches missed.">        if (pass == null || !pass.equals(rep)) {</span>
+<span class="nc" id="L83">            mostrarError(&quot;Las contraseñas no coinciden&quot;);</span>
+<span class="nc" id="L84">            return;</span>
+        }
+        try {
+<span class="nc" id="L87">            contexto.getAuthService().registrar(</span>
+<span class="nc" id="L88">                    campoRegAlias.getText(),</span>
+<span class="nc" id="L89">                    campoRegEmail.getText(),</span>
+                    pass);
+<span class="nc" id="L91">            Usuario usuario = contexto.getAuthService().iniciarSesion(</span>
+<span class="nc" id="L92">                    campoRegEmail.getText(),</span>
+                    pass);
+<span class="nc" id="L94">            navegador.irSegunRol(usuario);</span>
+<span class="nc" id="L95">        } catch (ReglaNegocioException e) {</span>
+<span class="nc" id="L96">            mostrarError(e.getMessage());</span>
+<span class="nc" id="L97">        } catch (PersistenciaException e) {</span>
+<span class="nc" id="L98">            mostrarError(&quot;No se ha podido completar el registro en la base de datos&quot;);</span>
+<span class="nc" id="L99">        }</span>
+<span class="nc" id="L100">    }</span>
+
+    @FXML
+    private void alEntrarInvitado() {
+<span class="nc" id="L104">        contexto.setModoPrueba(false);</span>
+<span class="nc" id="L105">        contexto.getAuthService().cerrarSesion();</span>
+<span class="nc" id="L106">        navegador.irAMapa();</span>
+<span class="nc" id="L107">    }</span>
+
+    private void mostrarError(String texto) {
+<span class="nc" id="L110">        lblMensaje.getStyleClass().setAll(&quot;error-label&quot;);</span>
+<span class="nc" id="L111">        lblMensaje.setText(texto);</span>
+<span class="nc" id="L112">        lblMensaje.setVisible(true);</span>
+<span class="nc" id="L113">        lblMensaje.setManaged(true);</span>
+<span class="nc" id="L114">    }</span>
+
+    private void limpiarMensaje() {
+<span class="nc" id="L117">        lblMensaje.setVisible(false);</span>
+<span class="nc" id="L118">        lblMensaje.setManaged(false);</span>
+<span class="nc" id="L119">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

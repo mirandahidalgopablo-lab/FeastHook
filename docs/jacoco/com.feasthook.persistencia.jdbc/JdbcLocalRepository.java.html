@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcLocalRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.persistencia.jdbc</a> &gt; <span class="el_source">JdbcLocalRepository.java</span></div><h1>JdbcLocalRepository.java</h1><pre class="source lang-java linenums">package com.feasthook.persistencia.jdbc;
+
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.TipoLocal;
+import com.feasthook.persistencia.LocalRepository;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.util.List;
+import java.util.Optional;
+
+public class JdbcLocalRepository implements LocalRepository {
+
+    private static final String COLUMNAS =
+            &quot;id, nombre, tipo, latitud, longitud, direccion, aforo_legal, activo, promotor_id&quot;;
+
+    private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
+
+<span class="fc" id="L26">    public JdbcLocalRepository(TransactionManager tm) {</span>
+<span class="fc" id="L27">        this.tm = tm;</span>
+<span class="fc" id="L28">        this.jdbcSupport = new JdbcSupport(tm);</span>
+<span class="fc" id="L29">    }</span>
+
+    @Override
+    public Optional&lt;Local&gt; buscarPorId(Long id) {
+<span class="fc" id="L33">        String sql = &quot;SELECT &quot; + COLUMNAS + &quot; FROM local WHERE id = ?&quot;;</span>
+<span class="fc" id="L34">        List&lt;Local&gt; lista = consultar(sql, ps -&gt; ps.setLong(1, id));</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        return lista.isEmpty() ? Optional.empty() : Optional.of(lista.get(0));</span>
+    }
+
+    @Override
+    public Optional&lt;Local&gt; bloquearPorId(long localId) {
+<span class="fc" id="L40">        String sql = &quot;SELECT &quot; + COLUMNAS + &quot; FROM local WHERE id = ? FOR UPDATE&quot;;</span>
+<span class="fc" id="L41">        List&lt;Local&gt; lista = consultar(sql, ps -&gt; ps.setLong(1, localId));</span>
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">        return lista.isEmpty() ? Optional.empty() : Optional.of(lista.get(0));</span>
+    }
+
+    @Override
+    public List&lt;Local&gt; listarActivos() {
+<span class="nc" id="L47">        String sql = &quot;SELECT &quot; + COLUMNAS + &quot; FROM local WHERE activo = TRUE ORDER BY nombre&quot;;</span>
+<span class="nc" id="L48">        return consultar(sql, ps -&gt; {});</span>
+    }
+
+    @Override
+    public List&lt;Local&gt; listarTodos() {
+<span class="nc" id="L53">        String sql = &quot;SELECT &quot; + COLUMNAS + &quot; FROM local ORDER BY nombre&quot;;</span>
+<span class="nc" id="L54">        return consultar(sql, ps -&gt; {});</span>
+    }
+
+    @Override
+    public List&lt;Local&gt; listarPorPromotor(long promotorId) {
+<span class="nc" id="L59">        String sql = &quot;SELECT &quot; + COLUMNAS + &quot; FROM local WHERE promotor_id = ? ORDER BY nombre&quot;;</span>
+<span class="nc" id="L60">        return consultar(sql, ps -&gt; ps.setLong(1, promotorId));</span>
+    }
+
+    @Override
+    public Local guardar(Local local) {
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        if (local.getId() == null) {</span>
+<span class="fc" id="L66">            return insertar(local);</span>
+        }
+<span class="nc" id="L68">        return actualizar(local);</span>
+    }
+
+    private Local insertar(Local l) {
+<span class="fc" id="L72">        String sql = &quot;INSERT INTO local (nombre, tipo, latitud, longitud, direccion, aforo_legal, activo, promotor_id) &quot;</span>
+                + &quot;VALUES (?, ?, ?, ?, ?, ?, ?, ?)&quot;;
+<span class="fc" id="L74">        Connection con = null;</span>
+        try {
+<span class="fc" id="L76">            con = tm.conexionActual();</span>
+<span class="fc" id="L77">            try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {</span>
+<span class="fc" id="L78">                establecerParametros(ps, l);</span>
+<span class="fc" id="L79">                ps.executeUpdate();</span>
+<span class="fc" id="L80">                try (ResultSet claves = ps.getGeneratedKeys()) {</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                    if (claves.next()) {</span>
+<span class="fc" id="L82">                        l.setId(claves.getLong(1));</span>
+                    }
+                }
+<span class="fc" id="L85">                return l;</span>
+            }
+<span class="nc" id="L87">        } catch (SQLException e) {</span>
+<span class="nc" id="L88">            throw new PersistenciaException(&quot;Error al guardar el local &quot; + l.getNombre(), e);</span>
+        } finally {
+<span class="fc" id="L90">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    private Local actualizar(Local l) {
+<span class="nc" id="L95">        String sql = &quot;UPDATE local SET nombre = ?, tipo = ?, latitud = ?, longitud = ?, &quot;</span>
+                + &quot;direccion = ?, aforo_legal = ?, activo = ?, promotor_id = ? WHERE id = ?&quot;;
+<span class="nc" id="L97">        Connection con = null;</span>
+        try {
+<span class="nc" id="L99">            con = tm.conexionActual();</span>
+<span class="nc" id="L100">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L101">                establecerParametros(ps, l);</span>
+<span class="nc" id="L102">                ps.setLong(9, l.getId());</span>
+<span class="nc" id="L103">                ps.executeUpdate();</span>
+<span class="nc" id="L104">                return l;</span>
+            }
+<span class="nc" id="L106">        } catch (SQLException e) {</span>
+<span class="nc" id="L107">            throw new PersistenciaException(&quot;Error al actualizar el local &quot; + l.getId(), e);</span>
+        } finally {
+<span class="nc" id="L109">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    private void establecerParametros(PreparedStatement ps, Local l) throws SQLException {
+<span class="fc" id="L114">        ps.setString(1, l.getNombre());</span>
+<span class="fc" id="L115">        ps.setString(2, l.getTipo().name());</span>
+<span class="fc" id="L116">        ps.setDouble(3, l.getUbicacion().latitud());</span>
+<span class="fc" id="L117">        ps.setDouble(4, l.getUbicacion().longitud());</span>
+<span class="fc" id="L118">        ps.setString(5, l.getDireccion());</span>
+<span class="fc" id="L119">        ps.setInt(6, l.getAforoLegal());</span>
+<span class="fc" id="L120">        ps.setBoolean(7, l.isActivo());</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        if (l.getPromotorId() == null) {</span>
+<span class="fc" id="L122">            ps.setNull(8, Types.BIGINT);</span>
+        } else {
+<span class="nc" id="L124">            ps.setLong(8, l.getPromotorId());</span>
+        }
+<span class="fc" id="L126">    }</span>
+
+    private List&lt;Local&gt; consultar(String sql, JdbcSupport.ParametrosSetter setter) {
+<span class="fc" id="L129">        return jdbcSupport.consultarLista(sql, setter, this::mapear, &quot;Error al consultar locales&quot;);</span>
+    }
+
+    private Local mapear(ResultSet rs) throws SQLException {
+<span class="fc" id="L133">        long promId = rs.getLong(&quot;promotor_id&quot;);</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        Long promotorId = rs.wasNull() ? null : promId;</span>
+<span class="fc" id="L135">        Coordenada coord = new Coordenada(rs.getDouble(&quot;latitud&quot;), rs.getDouble(&quot;longitud&quot;));</span>
+<span class="fc" id="L136">        return new Local(</span>
+<span class="fc" id="L137">                rs.getLong(&quot;id&quot;),</span>
+<span class="fc" id="L138">                rs.getString(&quot;nombre&quot;),</span>
+<span class="fc" id="L139">                TipoLocal.valueOf(rs.getString(&quot;tipo&quot;)),</span>
+                coord,
+<span class="fc" id="L141">                rs.getString(&quot;direccion&quot;),</span>
+<span class="fc" id="L142">                rs.getInt(&quot;aforo_legal&quot;),</span>
+<span class="fc" id="L143">                rs.getBoolean(&quot;activo&quot;),</span>
+                promotorId
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

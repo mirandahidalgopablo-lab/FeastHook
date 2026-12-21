@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PromotorController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">PromotorController.java</span></div><h1>PromotorController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.EventoNoche;
+import com.feasthook.modelo.Horario;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.TramoPrecio;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXML;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+
+/**
+ * Controlador del panel del promotor P-08: horarios, tramos de precio y eventos.
+ */
+<span class="nc" id="L34">public class PromotorController implements Navegador.ControladorVista {</span>
+
+<span class="nc" id="L36">    private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern(&quot;HH:mm&quot;);</span>
+
+    @FXML private Label lblUsuario;
+    @FXML private ComboBox&lt;Local&gt; comboLocal;
+    @FXML private Label lblMensaje;
+
+    @FXML private ListView&lt;Horario&gt; listaHorarios;
+    @FXML private ComboBox&lt;OpcionDia&gt; comboDiaHorario;
+    @FXML private TextField campoApertura;
+    @FXML private TextField campoCierre;
+
+    @FXML private Label lblCobertura;
+    @FXML private ListView&lt;TramoPrecio&gt; listaTramos;
+    @FXML private ComboBox&lt;OpcionDia&gt; comboDiaTramo;
+    @FXML private TextField campoTramoInicio;
+    @FXML private TextField campoTramoFin;
+    @FXML private TextField campoTramoPrecio;
+    @FXML private Spinner&lt;Integer&gt; spinnerConsumiciones;
+
+    @FXML private ListView&lt;EventoNoche&gt; listaEventos;
+    @FXML private DatePicker selectorFechaEvento;
+    @FXML private TextField campoTituloEvento;
+    @FXML private TextArea campoDescEvento;
+
+    private AppContext contexto;
+    private Navegador navegador;
+
+    @Override
+    public void inicializar(AppContext contexto, Navegador navegador) {
+<span class="nc" id="L65">        this.contexto = contexto;</span>
+<span class="nc" id="L66">        this.navegador = navegador;</span>
+
+<span class="nc" id="L68">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        if (u != null) {</span>
+<span class="nc" id="L70">            lblUsuario.setText(u.getAlias());</span>
+        }
+
+<span class="nc" id="L73">        configurarCombosYListas();</span>
+<span class="nc" id="L74">        cargarLocalesPromotor();</span>
+<span class="nc" id="L75">    }</span>
+
+    private void configurarCombosYListas() {
+<span class="nc" id="L78">        comboLocal.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local item, boolean empty) {
+<span class="nc" id="L81">                super.updateItem(item, empty);</span>
+<span class="nc bnc" id="L82" title="All 4 branches missed.">                setText(empty || item == null ? null : item.getNombre());</span>
+<span class="nc" id="L83">            }</span>
+        });
+<span class="nc" id="L85">        comboLocal.setButtonCell(new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local item, boolean empty) {
+<span class="nc" id="L88">                super.updateItem(item, empty);</span>
+<span class="nc bnc" id="L89" title="All 4 branches missed.">                setText(empty || item == null ? null : item.getNombre());</span>
+<span class="nc" id="L90">            }</span>
+        });
+
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        for (DayOfWeek dia : DayOfWeek.values()) {</span>
+<span class="nc" id="L94">            OpcionDia op = new OpcionDia(etiquetaDia(dia), dia);</span>
+<span class="nc" id="L95">            comboDiaHorario.getItems().add(op);</span>
+<span class="nc" id="L96">            comboDiaTramo.getItems().add(op);</span>
+        }
+<span class="nc" id="L98">        comboDiaHorario.getSelectionModel().select(DayOfWeek.FRIDAY.ordinal());</span>
+<span class="nc" id="L99">        comboDiaTramo.getSelectionModel().select(DayOfWeek.FRIDAY.ordinal());</span>
+
+<span class="nc" id="L101">        spinnerConsumiciones.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 5, 1));</span>
+<span class="nc" id="L102">        selectorFechaEvento.setValue(LocalDate.now(contexto.getReloj()));</span>
+
+<span class="nc" id="L104">        listaHorarios.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Horario h, boolean empty) {
+<span class="nc" id="L107">                super.updateItem(h, empty);</span>
+<span class="nc bnc" id="L108" title="All 4 branches missed.">                setText(empty || h == null ? null : String.format(&quot;%s · %s – %s&quot;,</span>
+<span class="nc" id="L109">                        etiquetaDia(h.getDia()), h.getApertura().format(HORA_FMT), h.getCierre().format(HORA_FMT)));</span>
+<span class="nc" id="L110">            }</span>
+        });
+
+<span class="nc" id="L113">        listaTramos.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(TramoPrecio t, boolean empty) {
+<span class="nc" id="L116">                super.updateItem(t, empty);</span>
+<span class="nc bnc" id="L117" title="All 4 branches missed.">                setText(empty || t == null ? null : String.format(&quot;%s · %s–%s · %.2f € (%d cons.)&quot;,</span>
+<span class="nc" id="L118">                        etiquetaDia(t.getDia()), t.getInicio().format(HORA_FMT), t.getFin().format(HORA_FMT),</span>
+<span class="nc" id="L119">                        t.getPrecioEntrada(), t.getConsumicionesIncluidas()));</span>
+<span class="nc" id="L120">            }</span>
+        });
+
+<span class="nc" id="L123">        listaEventos.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(EventoNoche e, boolean empty) {
+<span class="nc" id="L126">                super.updateItem(e, empty);</span>
+<span class="nc bnc" id="L127" title="All 4 branches missed.">                if (empty || e == null) {</span>
+<span class="nc" id="L128">                    setText(null);</span>
+                } else {
+<span class="nc bnc" id="L130" title="All 2 branches missed.">                    String desc = e.getDescripcion() != null ? &quot; — &quot; + e.getDescripcion() : &quot;&quot;;</span>
+<span class="nc" id="L131">                    setText(e.getNocheOperativa() + &quot; · &quot; + e.getTitulo() + desc);</span>
+                }
+<span class="nc" id="L133">            }</span>
+        });
+<span class="nc" id="L135">    }</span>
+
+    private void cargarLocalesPromotor() {
+<span class="nc" id="L138">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L139" title="All 2 branches missed.">        if (u == null) {</span>
+<span class="nc" id="L140">            return;</span>
+        }
+<span class="nc" id="L142">        List&lt;Local&gt; locales = contexto.getPromotorService().localesDePromotor(u.getId());</span>
+<span class="nc" id="L143">        comboLocal.getItems().setAll(locales);</span>
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        if (!locales.isEmpty()) {</span>
+<span class="nc" id="L145">            comboLocal.getSelectionModel().selectFirst();</span>
+<span class="nc" id="L146">            alCambiarLocal();</span>
+        } else {
+<span class="nc" id="L148">            mostrarMensaje(&quot;Todavía no tienes locales asignados. Pide al administrador que te asigne uno.&quot;, true);</span>
+        }
+<span class="nc" id="L150">    }</span>
+
+    @FXML
+    private void alCambiarLocal() {
+<span class="nc" id="L154">        Local local = comboLocal.getValue();</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">        if (local == null) {</span>
+<span class="nc" id="L156">            return;</span>
+        }
+<span class="nc" id="L158">        listaHorarios.getItems().setAll(contexto.getPromotorService().horariosDeLocal(local.getId()));</span>
+<span class="nc" id="L159">        listaTramos.getItems().setAll(contexto.getTramoPrecioService().listarPorLocal(local.getId()));</span>
+<span class="nc" id="L160">        listaEventos.getItems().setAll(contexto.getPromotorService().eventosDeLocal(local.getId()));</span>
+<span class="nc" id="L161">        actualizarAvisoCobertura();</span>
+<span class="nc" id="L162">    }</span>
+
+    @FXML
+    private void actualizarAvisoCobertura() {
+<span class="nc" id="L166">        Local local = comboLocal.getValue();</span>
+<span class="nc" id="L167">        OpcionDia op = comboDiaTramo.getValue();</span>
+<span class="nc bnc" id="L168" title="All 4 branches missed.">        if (local == null || op == null) {</span>
+<span class="nc" id="L169">            lblCobertura.setText(&quot;&quot;);</span>
+<span class="nc" id="L170">            return;</span>
+        }
+<span class="nc" id="L172">        List&lt;String&gt; huecos = contexto.getTramoPrecioService().detectarHuecos(local.getId(), op.dia());</span>
+<span class="nc bnc" id="L173" title="All 2 branches missed.">        if (huecos.isEmpty()) {</span>
+<span class="nc" id="L174">            lblCobertura.getStyleClass().setAll(&quot;exito-label&quot;);</span>
+<span class="nc" id="L175">            lblCobertura.setText(&quot;Cobertura de &quot; + op.etiqueta() + &quot;: completa (o sin horario definido).&quot;);</span>
+        } else {
+<span class="nc" id="L177">            lblCobertura.getStyleClass().setAll(&quot;aviso-label&quot;);</span>
+<span class="nc" id="L178">            lblCobertura.setText(&quot;Huecos sin cubrir en &quot; + op.etiqueta() + &quot;: &quot; + String.join(&quot;, &quot;, huecos));</span>
+        }
+<span class="nc" id="L180">    }</span>
+
+    @FXML
+    private void alGuardarHorario() {
+<span class="nc" id="L184">        limpiarMensaje();</span>
+<span class="nc" id="L185">        Local local = comboLocal.getValue();</span>
+<span class="nc bnc" id="L186" title="All 2 branches missed.">        if (local == null) return;</span>
+        try {
+<span class="nc" id="L188">            OpcionDia op = comboDiaHorario.getValue();</span>
+<span class="nc" id="L189">            LocalTime apertura = parsearHora(campoApertura.getText(), &quot;apertura&quot;);</span>
+<span class="nc" id="L190">            LocalTime cierre = parsearHora(campoCierre.getText(), &quot;cierre&quot;);</span>
+<span class="nc" id="L191">            contexto.getPromotorService().guardarHorario(</span>
+<span class="nc" id="L192">                    contexto.getSesionActual().getUsuario(), local.getId(), op.dia(), apertura, cierre);</span>
+<span class="nc" id="L193">            mostrarMensaje(&quot;Horario guardado para &quot; + op.etiqueta() + &quot;.&quot;, false);</span>
+<span class="nc" id="L194">            alCambiarLocal();</span>
+<span class="nc" id="L195">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L196">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L197">        }</span>
+<span class="nc" id="L198">    }</span>
+
+    @FXML
+    private void alEliminarHorario() {
+<span class="nc" id="L202">        limpiarMensaje();</span>
+<span class="nc" id="L203">        Local local = comboLocal.getValue();</span>
+<span class="nc" id="L204">        Horario sel = listaHorarios.getSelectionModel().getSelectedItem();</span>
+<span class="nc bnc" id="L205" title="All 4 branches missed.">        if (local == null || sel == null) return;</span>
+        try {
+<span class="nc" id="L207">            contexto.getPromotorService().eliminarHorario(</span>
+<span class="nc" id="L208">                    contexto.getSesionActual().getUsuario(), local.getId(), sel.getDia());</span>
+<span class="nc" id="L209">            mostrarMensaje(&quot;Horario eliminado.&quot;, false);</span>
+<span class="nc" id="L210">            alCambiarLocal();</span>
+<span class="nc" id="L211">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L212">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L213">        }</span>
+<span class="nc" id="L214">    }</span>
+
+    @FXML
+    private void alGuardarTramo() {
+<span class="nc" id="L218">        limpiarMensaje();</span>
+<span class="nc" id="L219">        Local local = comboLocal.getValue();</span>
+<span class="nc bnc" id="L220" title="All 2 branches missed.">        if (local == null) return;</span>
+        try {
+<span class="nc" id="L222">            OpcionDia op = comboDiaTramo.getValue();</span>
+<span class="nc" id="L223">            LocalTime ini = parsearHora(campoTramoInicio.getText(), &quot;inicio&quot;);</span>
+<span class="nc" id="L224">            LocalTime fin = parsearHora(campoTramoFin.getText(), &quot;fin&quot;);</span>
+<span class="nc" id="L225">            BigDecimal precio = parsearPrecio(campoTramoPrecio.getText());</span>
+<span class="nc bnc" id="L226" title="All 2 branches missed.">            int cons = spinnerConsumiciones.getValue() != null ? spinnerConsumiciones.getValue() : 0;</span>
+
+<span class="nc" id="L228">            TramoPrecio nuevo = new TramoPrecio(null, local.getId(), op.dia(), ini, fin, precio, cons);</span>
+<span class="nc" id="L229">            contexto.getTramoPrecioService().guardar(contexto.getSesionActual().getUsuario(), nuevo);</span>
+<span class="nc" id="L230">            mostrarMensaje(&quot;Tramo de precio guardado.&quot;, false);</span>
+<span class="nc" id="L231">            alCambiarLocal();</span>
+<span class="nc" id="L232">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L233">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L234">        }</span>
+<span class="nc" id="L235">    }</span>
+
+    @FXML
+    private void alEliminarTramo() {
+<span class="nc" id="L239">        limpiarMensaje();</span>
+<span class="nc" id="L240">        Local local = comboLocal.getValue();</span>
+<span class="nc" id="L241">        TramoPrecio sel = listaTramos.getSelectionModel().getSelectedItem();</span>
+<span class="nc bnc" id="L242" title="All 4 branches missed.">        if (local == null || sel == null) return;</span>
+        try {
+<span class="nc" id="L244">            contexto.getTramoPrecioService().eliminar(</span>
+<span class="nc" id="L245">                    contexto.getSesionActual().getUsuario(), local.getId(), sel.getId());</span>
+<span class="nc" id="L246">            mostrarMensaje(&quot;Tramo eliminado.&quot;, false);</span>
+<span class="nc" id="L247">            alCambiarLocal();</span>
+<span class="nc" id="L248">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L249">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L250">        }</span>
+<span class="nc" id="L251">    }</span>
+
+    @FXML
+    private void alPublicarEvento() {
+<span class="nc" id="L255">        limpiarMensaje();</span>
+<span class="nc" id="L256">        Local local = comboLocal.getValue();</span>
+<span class="nc bnc" id="L257" title="All 2 branches missed.">        if (local == null) return;</span>
+        try {
+<span class="nc" id="L259">            contexto.getPromotorService().publicarEvento(</span>
+<span class="nc" id="L260">                    contexto.getSesionActual().getUsuario(),</span>
+<span class="nc" id="L261">                    local.getId(),</span>
+<span class="nc" id="L262">                    selectorFechaEvento.getValue(),</span>
+<span class="nc" id="L263">                    campoTituloEvento.getText(),</span>
+<span class="nc" id="L264">                    campoDescEvento.getText());</span>
+<span class="nc" id="L265">            campoTituloEvento.clear();</span>
+<span class="nc" id="L266">            campoDescEvento.clear();</span>
+<span class="nc" id="L267">            mostrarMensaje(&quot;Evento publicado.&quot;, false);</span>
+<span class="nc" id="L268">            alCambiarLocal();</span>
+<span class="nc" id="L269">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L270">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L271">        }</span>
+<span class="nc" id="L272">    }</span>
+
+    @FXML
+    private void alEliminarEvento() {
+<span class="nc" id="L276">        limpiarMensaje();</span>
+<span class="nc" id="L277">        Local local = comboLocal.getValue();</span>
+<span class="nc" id="L278">        EventoNoche sel = listaEventos.getSelectionModel().getSelectedItem();</span>
+<span class="nc bnc" id="L279" title="All 4 branches missed.">        if (local == null || sel == null) return;</span>
+        try {
+<span class="nc" id="L281">            contexto.getPromotorService().eliminarEvento(</span>
+<span class="nc" id="L282">                    contexto.getSesionActual().getUsuario(), local.getId(), sel.getId());</span>
+<span class="nc" id="L283">            mostrarMensaje(&quot;Evento eliminado.&quot;, false);</span>
+<span class="nc" id="L284">            alCambiarLocal();</span>
+<span class="nc" id="L285">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L286">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L287">        }</span>
+<span class="nc" id="L288">    }</span>
+
+    @FXML
+    private void alVerMapa() {
+<span class="nc" id="L292">        navegador.irAMapa();</span>
+<span class="nc" id="L293">    }</span>
+
+    @FXML
+    private void alCerrarSesion() {
+<span class="nc" id="L297">        contexto.getAuthService().cerrarSesion();</span>
+<span class="nc" id="L298">        navegador.irALogin();</span>
+<span class="nc" id="L299">    }</span>
+
+    private LocalTime parsearHora(String texto, String campo) {
+<span class="nc bnc" id="L302" title="All 4 branches missed.">        if (texto == null || texto.isBlank()) {</span>
+<span class="nc" id="L303">            throw new DatoInvalidoException(&quot;Introduce la hora de &quot; + campo + &quot; en formato HH:mm&quot;);</span>
+        }
+        try {
+<span class="nc" id="L306">            return LocalTime.parse(texto.trim(), HORA_FMT);</span>
+<span class="nc" id="L307">        } catch (DateTimeParseException e) {</span>
+<span class="nc" id="L308">            throw new DatoInvalidoException(&quot;Formato inválido en hora de &quot; + campo + &quot; (usa HH:mm, ej: 23:30)&quot;);</span>
+        }
+    }
+
+    private BigDecimal parsearPrecio(String texto) {
+<span class="nc bnc" id="L313" title="All 4 branches missed.">        if (texto == null || texto.isBlank()) {</span>
+<span class="nc" id="L314">            throw new DatoInvalidoException(&quot;Introduce el precio de entrada&quot;);</span>
+        }
+        try {
+<span class="nc" id="L317">            return new BigDecimal(texto.trim().replace(',', '.'));</span>
+<span class="nc" id="L318">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L319">            throw new DatoInvalidoException(&quot;Precio inválido (ej: 10,00)&quot;);</span>
+        }
+    }
+
+    private String etiquetaDia(DayOfWeek dia) {
+<span class="nc bnc" id="L324" title="All 7 branches missed.">        return switch (dia) {</span>
+<span class="nc" id="L325">            case MONDAY -&gt; &quot;Lunes&quot;;</span>
+<span class="nc" id="L326">            case TUESDAY -&gt; &quot;Martes&quot;;</span>
+<span class="nc" id="L327">            case WEDNESDAY -&gt; &quot;Miércoles&quot;;</span>
+<span class="nc" id="L328">            case THURSDAY -&gt; &quot;Jueves&quot;;</span>
+<span class="nc" id="L329">            case FRIDAY -&gt; &quot;Viernes&quot;;</span>
+<span class="nc" id="L330">            case SATURDAY -&gt; &quot;Sábado&quot;;</span>
+<span class="nc" id="L331">            case SUNDAY -&gt; &quot;Domingo&quot;;</span>
+        };
+    }
+
+    private void mostrarMensaje(String texto, boolean esError) {
+<span class="nc bnc" id="L336" title="All 2 branches missed.">        lblMensaje.getStyleClass().setAll(esError ? &quot;error-label&quot; : &quot;exito-label&quot;);</span>
+<span class="nc" id="L337">        lblMensaje.setText(texto);</span>
+<span class="nc" id="L338">        lblMensaje.setVisible(true);</span>
+<span class="nc" id="L339">        lblMensaje.setManaged(true);</span>
+<span class="nc" id="L340">    }</span>
+
+    private void limpiarMensaje() {
+<span class="nc" id="L343">        lblMensaje.setVisible(false);</span>
+<span class="nc" id="L344">        lblMensaje.setManaged(false);</span>
+<span class="nc" id="L345">    }</span>
+
+<span class="nc" id="L347">    private record OpcionDia(String etiqueta, DayOfWeek dia) {</span>
+        @Override
+        public String toString() {
+<span class="nc" id="L350">            return etiqueta;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

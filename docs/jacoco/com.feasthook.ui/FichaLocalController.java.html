@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FichaLocalController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">FichaLocalController.java</span></div><h1>FichaLocalController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.EventoNoche;
+import com.feasthook.modelo.Horario;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.NivelAforo;
+import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.TramoPrecio;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Controlador del panel lateral P-03 con el detalle de un local.
+ */
+<span class="nc" id="L31">public class FichaLocalController {</span>
+
+<span class="nc" id="L33">    private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern(&quot;HH:mm&quot;);</span>
+
+    @FXML private Label lblNombre;
+    @FXML private Label lblTipoYAforo;
+    @FXML private Label lblDireccion;
+    @FXML private Label lblEstado;
+    @FXML private Label lblConsenso;
+    @FXML private Label lblHorario;
+    @FXML private Label lblPrecioOficial;
+    @FXML private Label lblEvento;
+    @FXML private Button btnReportar;
+    @FXML private Button btnFavorito;
+    @FXML private Button btnVerReportes;
+    @FXML private Label lblAviso;
+
+    private AppContext contexto;
+    private Navegador navegador;
+    private Local local;
+    private Runnable alCerrarCallback;
+
+    public void cargar(AppContext contexto, Navegador navegador, Local local, Runnable alCerrarCallback) {
+<span class="nc" id="L54">        this.contexto = contexto;</span>
+<span class="nc" id="L55">        this.navegador = navegador;</span>
+<span class="nc" id="L56">        this.local = local;</span>
+<span class="nc" id="L57">        this.alCerrarCallback = alCerrarCallback;</span>
+
+<span class="nc bnc" id="L59" title="All 2 branches missed.">        ZonedDateTime ahora = contexto.getSimuladorNoche().isEnEjecucion()</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">                &amp;&amp; contexto.getSimuladorNoche().getRelojActivo() != null</span>
+<span class="nc" id="L61">                ? contexto.getSimuladorNoche().getRelojActivo().ahoraZoned()</span>
+<span class="nc" id="L62">                : ZonedDateTime.now(contexto.getReloj());</span>
+
+<span class="nc" id="L64">        lblNombre.setText(local.getNombre());</span>
+<span class="nc" id="L65">        lblTipoYAforo.setText(local.getTipo().getEtiqueta() + &quot; · Aforo legal: &quot; + local.getAforoLegal());</span>
+<span class="nc" id="L66">        lblDireccion.setText(local.getDireccion());</span>
+
+<span class="nc" id="L68">        Optional&lt;Horario&gt; horarioOpt = contexto.getLocalService().horarioVigente(local.getId(), ahora);</span>
+<span class="nc" id="L69">        boolean abierto = contexto.getLocalService().estaAbierto(local, ahora);</span>
+
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        if (abierto) {</span>
+<span class="nc" id="L72">            boolean enPrueba = contexto.getSesionActual().isModoPrueba();</span>
+<span class="nc bnc" id="L73" title="All 2 branches missed.">            lblEstado.setText(enPrueba ? &quot;Abierto · Modo prueba&quot; : &quot;Abierto&quot;);</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">            lblEstado.getStyleClass().setAll(&quot;badge-estado&quot;, enPrueba ? &quot;badge-prueba&quot; : &quot;badge-abierto&quot;);</span>
+<span class="nc" id="L75">        } else {</span>
+<span class="nc bnc" id="L76" title="All 2 branches missed.">            lblEstado.setText(horarioOpt.isPresent() ? &quot;Cerrado&quot; : &quot;Cerrado · Horario no publicado&quot;);</span>
+<span class="nc" id="L77">            lblEstado.getStyleClass().setAll(&quot;badge-estado&quot;, &quot;badge-cerrado&quot;);</span>
+        }
+
+<span class="nc" id="L80">        actualizarConsenso(abierto);</span>
+
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        if (horarioOpt.isPresent()) {</span>
+<span class="nc" id="L83">            Horario h = horarioOpt.get();</span>
+<span class="nc" id="L84">            lblHorario.setText(h.getApertura().format(HORA_FMT) + &quot; – &quot; + h.getCierre().format(HORA_FMT));</span>
+<span class="nc" id="L85">        } else {</span>
+<span class="nc" id="L86">            lblHorario.setText(&quot;Horario no publicado para esta noche&quot;);</span>
+        }
+
+<span class="nc" id="L89">        Optional&lt;TramoPrecio&gt; tramoOpt = contexto.getLocalService().tramoVigente(local.getId(), ahora);</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        if (tramoOpt.isPresent()) {</span>
+<span class="nc" id="L91">            TramoPrecio t = tramoOpt.get();</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">            String consumiciones = t.getConsumicionesIncluidas() == 1</span>
+<span class="nc" id="L93">                    ? &quot;1 consumición&quot;</span>
+<span class="nc" id="L94">                    : t.getConsumicionesIncluidas() + &quot; consumiciones&quot;;</span>
+<span class="nc" id="L95">            lblPrecioOficial.setText(String.format(&quot;%.2f € (%s) · %s–%s&quot;,</span>
+<span class="nc" id="L96">                    t.getPrecioEntrada(),</span>
+                    consumiciones,
+<span class="nc" id="L98">                    t.getInicio().format(HORA_FMT),</span>
+<span class="nc" id="L99">                    t.getFin().format(HORA_FMT)));</span>
+<span class="nc" id="L100">        } else {</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">            lblPrecioOficial.setText(abierto ? &quot;Sin tramo publicado para esta hora&quot; : &quot;Local cerrado ahora mismo&quot;);</span>
+        }
+
+<span class="nc" id="L104">        List&lt;EventoNoche&gt; eventos = contexto.getLocalService().eventosDeLaNoche(local.getId(), ahora);</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">        if (eventos.isEmpty()) {</span>
+<span class="nc" id="L106">            lblEvento.setText(&quot;Sin eventos anunciados para esta noche&quot;);</span>
+        } else {
+<span class="nc" id="L108">            StringBuilder sb = new StringBuilder();</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            for (EventoNoche ev : eventos) {</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">                if (!sb.isEmpty()) {</span>
+<span class="nc" id="L111">                    sb.append(&quot;\n&quot;);</span>
+                }
+<span class="nc" id="L113">                sb.append(&quot;• &quot;).append(ev.getTitulo());</span>
+<span class="nc bnc" id="L114" title="All 4 branches missed.">                if (ev.getDescripcion() != null &amp;&amp; !ev.getDescripcion().isBlank()) {</span>
+<span class="nc" id="L115">                    sb.append(&quot;: &quot;).append(ev.getDescripcion());</span>
+                }
+<span class="nc" id="L117">            }</span>
+<span class="nc" id="L118">            lblEvento.setText(sb.toString());</span>
+        }
+
+<span class="nc" id="L121">        configurarBotonesSegunRol();</span>
+<span class="nc" id="L122">    }</span>
+
+    private void actualizarConsenso(boolean abierto) {
+<span class="nc bnc" id="L125" title="All 2 branches missed.">        EstadoLocal estado = contexto.getSimuladorNoche().isEnEjecucion()</span>
+<span class="nc" id="L126">                ? contexto.getSimuladorNoche().getEstadosEnVivo()</span>
+<span class="nc" id="L127">                        .getOrDefault(local.getId(), EstadoLocal.sinDatos(0, 0))</span>
+<span class="nc" id="L128">                : contexto.getReporteService().calcularEstadoActual(local.getId());</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        if (!estado.suficiente()) {</span>
+<span class="nc" id="L130">            lblConsenso.setText(&quot;Sin datos suficientes&quot;);</span>
+<span class="nc" id="L131">            return;</span>
+        }
+<span class="nc" id="L133">        StringBuilder sb = new StringBuilder();</span>
+<span class="nc bnc" id="L134" title="All 2 branches missed.">        if (!abierto) {</span>
+<span class="nc" id="L135">            sb.append(&quot;(Local cerrado · últimos datos antes del cierre)\n&quot;);</span>
+        }
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        if (estado.nivelAforo() != null) {</span>
+<span class="nc" id="L138">            sb.append(&quot;Aforo: &quot;).append(NivelAforo.desdeNivel(estado.nivelAforo()).textoFicha()).append(&quot;\n&quot;);</span>
+        }
+<span class="nc bnc" id="L140" title="All 2 branches missed.">        if (estado.colaMin() != null) {</span>
+<span class="nc" id="L141">            sb.append(&quot;Cola: &quot;).append(estado.colaMin()).append(&quot; min\n&quot;);</span>
+        }
+<span class="nc bnc" id="L143" title="All 2 branches missed.">        if (estado.precioEntrada() != null) {</span>
+<span class="nc" id="L144">            sb.append(String.format(&quot;Entrada reportada: %.2f €\n&quot;, estado.precioEntrada()));</span>
+        }
+<span class="nc bnc" id="L146" title="All 2 branches missed.">        if (estado.precioCopa() != null) {</span>
+<span class="nc" id="L147">            sb.append(String.format(&quot;Copa reportada: %.2f €\n&quot;, estado.precioCopa()));</span>
+        }
+<span class="nc" id="L149">        long pct = Math.round(estado.fiabilidad() * 100);</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">        sb.append(estado.nReportes()).append(estado.nReportes() == 1 ? &quot; reporte&quot; : &quot; reportes&quot;)</span>
+<span class="nc" id="L151">                .append(&quot; · fiabilidad &quot;).append(pct).append(&quot; %&quot;);</span>
+<span class="nc" id="L152">        lblConsenso.setText(sb.toString());</span>
+<span class="nc" id="L153">    }</span>
+
+    private void configurarBotonesSegunRol() {
+<span class="nc" id="L156">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+        // CL-17 / RN-01.6: un promotor no puede reportar, la opción no aparece en su interfaz
+<span class="nc bnc" id="L158" title="All 4 branches missed.">        if (u != null &amp;&amp; u.getRol() == Rol.PROMOTOR) {</span>
+<span class="nc" id="L159">            btnReportar.setVisible(false);</span>
+<span class="nc" id="L160">            btnReportar.setManaged(false);</span>
+<span class="nc" id="L161">            btnFavorito.setVisible(false);</span>
+<span class="nc" id="L162">            btnFavorito.setManaged(false);</span>
+<span class="nc" id="L163">            btnVerReportes.setVisible(false);</span>
+<span class="nc" id="L164">            btnVerReportes.setManaged(false);</span>
+<span class="nc" id="L165">            return;</span>
+        }
+<span class="nc bnc" id="L167" title="All 2 branches missed.">        if (u != null) {</span>
+<span class="nc" id="L168">            boolean fav = contexto.getFavoritoService().esFavorito(u.getId(), local.getId());</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">            btnFavorito.setText(fav ? &quot;★ Favorito&quot; : &quot;☆ Favorito&quot;);</span>
+<span class="nc" id="L170">        } else {</span>
+<span class="nc" id="L171">            btnFavorito.setText(&quot;☆ Favorito&quot;);</span>
+        }
+<span class="nc" id="L173">    }</span>
+
+    @FXML
+    private void alReportar() {
+<span class="nc bnc" id="L177" title="All 2 branches missed.">        if (contexto.getSesionActual().esInvitado()) {</span>
+<span class="nc" id="L178">            navegador.irALogin();</span>
+<span class="nc" id="L179">            return;</span>
+        }
+<span class="nc" id="L181">        asegurarUbicacionEnModoPrueba();</span>
+<span class="nc bnc" id="L182" title="All 2 branches missed.">        if (contexto.getSesionActual().getUbicacionSimulada() == null) {</span>
+<span class="nc" id="L183">            mostrarAviso(&quot;Primero pulsa 'Fijar mi ubicación' en la barra superior y pincha en el mapa.&quot;);</span>
+<span class="nc" id="L184">            return;</span>
+        }
+        try {
+<span class="nc" id="L187">            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(</span>
+<span class="nc" id="L188">                    getClass().getResource(&quot;/fxml/reportar.fxml&quot;), &quot;No se encuentra /fxml/reportar.fxml&quot;));</span>
+<span class="nc" id="L189">            Parent raiz = loader.load();</span>
+
+<span class="nc" id="L191">            Stage dialogo = new Stage();</span>
+<span class="nc" id="L192">            dialogo.initModality(Modality.APPLICATION_MODAL);</span>
+<span class="nc" id="L193">            dialogo.initOwner(btnReportar.getScene().getWindow());</span>
+<span class="nc" id="L194">            dialogo.setTitle(&quot;Reportar · &quot; + local.getNombre());</span>
+
+<span class="nc" id="L196">            ReporteController ctrl = loader.getController();</span>
+<span class="nc" id="L197">            ctrl.configurar(contexto, local, dialogo,</span>
+<span class="nc" id="L198">                    () -&gt; cargar(contexto, navegador, local, alCerrarCallback));</span>
+
+<span class="nc" id="L200">            Scene escena = new Scene(raiz);</span>
+<span class="nc" id="L201">            escena.getStylesheets().add(Objects.requireNonNull(</span>
+<span class="nc" id="L202">                    getClass().getResource(&quot;/css/oscuro.css&quot;)).toExternalForm());</span>
+<span class="nc" id="L203">            dialogo.setScene(escena);</span>
+<span class="nc" id="L204">            dialogo.setResizable(false);</span>
+<span class="nc" id="L205">            dialogo.showAndWait();</span>
+<span class="nc" id="L206">        } catch (IOException e) {</span>
+<span class="nc" id="L207">            throw new IllegalStateException(&quot;No se pudo abrir el diálogo de reporte&quot;, e);</span>
+<span class="nc" id="L208">        }</span>
+<span class="nc" id="L209">    }</span>
+
+    @FXML
+    private void alFavorito() {
+<span class="nc bnc" id="L213" title="All 2 branches missed.">        if (contexto.getSesionActual().esInvitado()) {</span>
+<span class="nc" id="L214">            navegador.irALogin();</span>
+<span class="nc" id="L215">            return;</span>
+        }
+<span class="nc" id="L217">        boolean ahoraFavorito = contexto.getFavoritoService().alternar(</span>
+<span class="nc" id="L218">                contexto.getSesionActual().getUsuario(), local.getId());</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">        btnFavorito.setText(ahoraFavorito ? &quot;★ Favorito&quot; : &quot;☆ Favorito&quot;);</span>
+<span class="nc bnc" id="L220" title="All 2 branches missed.">        mostrarAviso(ahoraFavorito ? &quot;Local añadido a tus favoritos.&quot; : &quot;Local quitado de tus favoritos.&quot;);</span>
+<span class="nc" id="L221">    }</span>
+
+    @FXML
+    private void alVerReportes() {
+<span class="nc bnc" id="L225" title="All 2 branches missed.">        if (contexto.getSesionActual().esInvitado()) {</span>
+<span class="nc" id="L226">            navegador.irALogin();</span>
+<span class="nc" id="L227">            return;</span>
+        }
+<span class="nc" id="L229">        asegurarUbicacionEnModoPrueba();</span>
+        try {
+<span class="nc" id="L231">            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(</span>
+<span class="nc" id="L232">                    getClass().getResource(&quot;/fxml/reportes_recientes.fxml&quot;),</span>
+                    &quot;No se encuentra /fxml/reportes_recientes.fxml&quot;));
+<span class="nc" id="L234">            Parent raiz = loader.load();</span>
+
+<span class="nc" id="L236">            Stage dialogo = new Stage();</span>
+<span class="nc" id="L237">            dialogo.initModality(Modality.APPLICATION_MODAL);</span>
+<span class="nc" id="L238">            dialogo.initOwner(btnVerReportes.getScene().getWindow());</span>
+<span class="nc" id="L239">            dialogo.setTitle(&quot;Reportes · &quot; + local.getNombre());</span>
+
+<span class="nc" id="L241">            ReportesRecientesController ctrl = loader.getController();</span>
+<span class="nc" id="L242">            ctrl.configurar(contexto, local, dialogo,</span>
+<span class="nc" id="L243">                    () -&gt; cargar(contexto, navegador, local, alCerrarCallback));</span>
+
+<span class="nc" id="L245">            Scene escena = new Scene(raiz);</span>
+<span class="nc" id="L246">            escena.getStylesheets().add(Objects.requireNonNull(</span>
+<span class="nc" id="L247">                    getClass().getResource(&quot;/css/oscuro.css&quot;)).toExternalForm());</span>
+<span class="nc" id="L248">            dialogo.setScene(escena);</span>
+<span class="nc" id="L249">            dialogo.showAndWait();</span>
+<span class="nc" id="L250">        } catch (IOException e) {</span>
+<span class="nc" id="L251">            throw new IllegalStateException(&quot;No se pudo abrir la lista de reportes recientes&quot;, e);</span>
+<span class="nc" id="L252">        }</span>
+<span class="nc" id="L253">    }</span>
+
+    @FXML
+    private void alCerrar() {
+<span class="nc bnc" id="L257" title="All 2 branches missed.">        if (alCerrarCallback != null) {</span>
+<span class="nc" id="L258">            alCerrarCallback.run();</span>
+        }
+<span class="nc" id="L260">    }</span>
+
+    private void asegurarUbicacionEnModoPrueba() {
+<span class="nc bnc" id="L263" title="All 6 branches missed.">        if (!contexto.getSesionActual().isModoPrueba() || local == null || local.getUbicacion() == null) {</span>
+<span class="nc" id="L264">            return;</span>
+        }
+<span class="nc" id="L266">        var actual = contexto.getSesionActual().getUbicacionSimulada();</span>
+<span class="nc bnc" id="L267" title="All 4 branches missed.">        if (actual == null || actual.distanciaMetros(local.getUbicacion()) &gt; 150.0) {</span>
+<span class="nc" id="L268">            contexto.getSesionActual().establecerUbicacion(local.getUbicacion(), 15.0);</span>
+        }
+<span class="nc" id="L270">    }</span>
+
+    private void mostrarAviso(String texto) {
+<span class="nc" id="L273">        lblAviso.setText(texto);</span>
+<span class="nc" id="L274">        lblAviso.setVisible(true);</span>
+<span class="nc" id="L275">        lblAviso.setManaged(true);</span>
+<span class="nc" id="L276">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

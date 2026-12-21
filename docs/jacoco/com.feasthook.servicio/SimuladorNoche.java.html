@@ -1,0 +1,568 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SimuladorNoche.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">SimuladorNoche.java</span></div><h1>SimuladorNoche.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.app.SesionActual;
+import com.feasthook.config.Configuracion;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.OperacionNoPermitidaException;
+import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.EstadoCuenta;
+import com.feasthook.modelo.EstadoFranja;
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.EstadoReporte;
+import com.feasthook.modelo.EstadoSimulacion;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.PerfilSimulado;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.Reputacion;
+import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.Simulacion;
+import com.feasthook.modelo.Usuario;
+import com.feasthook.persistencia.AlertaRepository;
+import com.feasthook.persistencia.CambioReputacionRepository;
+import com.feasthook.persistencia.EstadoFranjaRepository;
+import com.feasthook.persistencia.EventoRepository;
+import com.feasthook.persistencia.FavoritoRepository;
+import com.feasthook.persistencia.HorarioRepository;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.NotificacionRepository;
+import com.feasthook.persistencia.ReporteRepository;
+import com.feasthook.persistencia.SimulacionRepository;
+import com.feasthook.persistencia.TramoPrecioRepository;
+import com.feasthook.persistencia.UsuarioRepository;
+import com.feasthook.persistencia.VotoRepository;
+import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.util.EstadoLocalCambiado;
+import com.feasthook.util.EventBus;
+import com.feasthook.util.RelojSimulado;
+import com.google.gson.Gson;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+
+/**
+ * Simulador de noche reproducible con semilla (CU-12, RF-24, RNF-11).
+ * Construye sus propios servicios sobre un RelojSimulado para que todos los reportes
+ * y votos simulados pasen exactamente por las mismas reglas de negocio que los reales.
+ */
+public class SimuladorNoche {
+
+    // Hash BCrypt fijo para usuarios simulados (evita coste CPU de hashear cada usuario)
+    private static final String HASH_SIMULADO =
+            &quot;$2a$10$TKl9Hxa8Mna5I4mYTwxo.eL6CyIaZlmiyajTCfjutQXQWQGfb/Era&quot;;
+
+    private final Configuracion configuracion;
+    private final TransactionManager transactionManager;
+    private final EventBus eventBus;
+    private final ZoneId zonaHoraria;
+
+    private final UsuarioRepository usuarioRepository;
+    private final LocalRepository localRepository;
+    private final HorarioRepository horarioRepository;
+    private final TramoPrecioRepository tramoPrecioRepository;
+    private final EventoRepository eventoRepository;
+    private final ReporteRepository reporteRepository;
+    private final VotoRepository votoRepository;
+    private final CambioReputacionRepository cambioReputacionRepository;
+    private final FavoritoRepository favoritoRepository;
+    private final AlertaRepository alertaRepository;
+    private final NotificacionRepository notificacionRepository;
+    private final EstadoFranjaRepository estadoFranjaRepository;
+    private final SimulacionRepository simulacionRepository;
+
+<span class="nc" id="L85">    private final Gson gson = new Gson();</span>
+<span class="nc" id="L86">    private final Map&lt;Long, EstadoLocal&gt; estadosEnVivo = new ConcurrentHashMap&lt;&gt;();</span>
+
+    private volatile boolean enEjecucion;
+    private volatile boolean pausado;
+    private volatile boolean detenido;
+    private volatile RelojSimulado relojActivo;
+
+    public SimuladorNoche(Configuracion configuracion,
+                          TransactionManager transactionManager,
+                          EventBus eventBus,
+                          ZoneId zonaHoraria,
+                          UsuarioRepository usuarioRepository,
+                          LocalRepository localRepository,
+                          HorarioRepository horarioRepository,
+                          TramoPrecioRepository tramoPrecioRepository,
+                          EventoRepository eventoRepository,
+                          ReporteRepository reporteRepository,
+                          VotoRepository votoRepository,
+                          CambioReputacionRepository cambioReputacionRepository,
+                          FavoritoRepository favoritoRepository,
+                          AlertaRepository alertaRepository,
+                          NotificacionRepository notificacionRepository,
+                          EstadoFranjaRepository estadoFranjaRepository,
+<span class="nc" id="L109">                          SimulacionRepository simulacionRepository) {</span>
+<span class="nc" id="L110">        this.configuracion = configuracion;</span>
+<span class="nc" id="L111">        this.transactionManager = transactionManager;</span>
+<span class="nc" id="L112">        this.eventBus = eventBus;</span>
+<span class="nc" id="L113">        this.zonaHoraria = zonaHoraria;</span>
+<span class="nc" id="L114">        this.usuarioRepository = usuarioRepository;</span>
+<span class="nc" id="L115">        this.localRepository = localRepository;</span>
+<span class="nc" id="L116">        this.horarioRepository = horarioRepository;</span>
+<span class="nc" id="L117">        this.tramoPrecioRepository = tramoPrecioRepository;</span>
+<span class="nc" id="L118">        this.eventoRepository = eventoRepository;</span>
+<span class="nc" id="L119">        this.reporteRepository = reporteRepository;</span>
+<span class="nc" id="L120">        this.votoRepository = votoRepository;</span>
+<span class="nc" id="L121">        this.cambioReputacionRepository = cambioReputacionRepository;</span>
+<span class="nc" id="L122">        this.favoritoRepository = favoritoRepository;</span>
+<span class="nc" id="L123">        this.alertaRepository = alertaRepository;</span>
+<span class="nc" id="L124">        this.notificacionRepository = notificacionRepository;</span>
+<span class="nc" id="L125">        this.estadoFranjaRepository = estadoFranjaRepository;</span>
+<span class="nc" id="L126">        this.simulacionRepository = simulacionRepository;</span>
+<span class="nc" id="L127">    }</span>
+
+    public InformeEvaluacion ejecutar(ParametrosSimulacion params, Usuario admin,
+                                      Consumer&lt;ProgresoSimulacion&gt; alProgresar) {
+<span class="nc bnc" id="L131" title="All 4 branches missed.">        if (admin == null || admin.getRol() != Rol.ADMIN) {</span>
+<span class="nc" id="L132">            throw new OperacionNoPermitidaException(&quot;Solo el administrador puede ejecutar simulaciones&quot;);</span>
+        }
+<span class="nc" id="L134">        params.validar();</span>
+
+<span class="nc" id="L136">        List&lt;Local&gt; locales = cargarLocalesOrdenados(params.localIds());</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        if (locales.isEmpty()) {</span>
+<span class="nc" id="L138">            throw new DatoInvalidoException(&quot;No se encontraron locales activos para simular&quot;);</span>
+        }
+
+<span class="nc" id="L141">        Instant inicioSim = params.nocheOperativa().atTime(23, 30).atZone(zonaHoraria).toInstant();</span>
+<span class="nc" id="L142">        RelojSimulado relojSim = new RelojSimulado(inicioSim, zonaHoraria);</span>
+
+        // Servicios propios conectados al RelojSimulado y al EventBus compartido
+<span class="nc" id="L145">        HorarioService horarioSim = new HorarioService(horarioRepository, configuracion, zonaHoraria);</span>
+<span class="nc" id="L146">        LocalService localSim = new LocalService(</span>
+                localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioSim);
+<span class="nc" id="L148">        GeocercaService geocercaSim = new GeocercaService(configuracion);</span>
+<span class="nc" id="L149">        ConsensoService consensoSim = new ConsensoService(ParametrosConsenso.desde(configuracion));</span>
+<span class="nc" id="L150">        ReputacionService reputacionSim = new ReputacionService(</span>
+                usuarioRepository, cambioReputacionRepository, new SesionActual(), configuracion, relojSim);
+<span class="nc" id="L152">        AlertaService alertaSim = new AlertaService(</span>
+                alertaRepository, notificacionRepository, favoritoRepository, localRepository,
+                localSim, transactionManager, configuracion, relojSim);
+<span class="nc" id="L155">        ReporteService reporteSim = new ReporteService(</span>
+                reporteRepository, localRepository, usuarioRepository,
+                geocercaSim, horarioSim, consensoSim, reputacionSim, alertaSim,
+                transactionManager, eventBus, configuracion, relojSim);
+<span class="nc" id="L159">        VotoService votoSim = new VotoService(</span>
+                votoRepository, reporteRepository, localRepository, usuarioRepository,
+                geocercaSim, horarioSim, reporteSim, reputacionSim,
+                transactionManager, eventBus, configuracion, relojSim);
+
+<span class="nc" id="L164">        Simulacion simulacion = simulacionRepository.guardar(new Simulacion(</span>
+                null,
+<span class="nc" id="L166">                admin.getId(),</span>
+<span class="nc" id="L167">                params.semilla(),</span>
+<span class="nc" id="L168">                gson.toJson(params),</span>
+<span class="nc" id="L169">                Instant.now(),</span>
+                null,
+                EstadoSimulacion.EN_CURSO,
+                null,
+                null
+        ));
+
+        // Único Random con semilla fija para garantizar reproducibilidad (RNF-11)
+<span class="nc" id="L177">        Random rng = new Random(params.semilla());</span>
+<span class="nc" id="L178">        List&lt;Usuario&gt; usuarios = crearUsuariosSimulados(simulacion.getId(), params, relojSim);</span>
+<span class="nc" id="L179">        Map&lt;Long, int[]&gt; curvasReales = generarCurvasReales(locales, params.duracionMinutos(), rng);</span>
+
+<span class="nc bnc" id="L181" title="All 2 branches missed.">        Long objetivoId = params.localObjetivoGrupoId() != null</span>
+<span class="nc" id="L182">                ? params.localObjetivoGrupoId()</span>
+<span class="nc" id="L183">                : locales.get(0).getId();</span>
+
+<span class="nc" id="L185">        estadosEnVivo.clear();</span>
+<span class="nc" id="L186">        relojActivo = relojSim;</span>
+<span class="nc" id="L187">        enEjecucion = true;</span>
+<span class="nc" id="L188">        pausado = false;</span>
+<span class="nc" id="L189">        detenido = false;</span>
+
+<span class="nc" id="L191">        Consumer&lt;EstadoLocalCambiado&gt; capturaEstado = ev -&gt; estadosEnVivo.put(ev.localId(), ev.estado());</span>
+<span class="nc" id="L192">        eventBus.suscribir(EstadoLocalCambiado.class, capturaEstado);</span>
+
+<span class="nc" id="L194">        int totalReportes = 0;</span>
+<span class="nc" id="L195">        int honestos = 0;</span>
+<span class="nc" id="L196">        int maliciosos = 0;</span>
+<span class="nc" id="L197">        List&lt;RegistroFranja&gt; franjasEvaluables = new ArrayList&lt;&gt;();</span>
+        try {
+<span class="nc bnc" id="L199" title="All 2 branches missed.">            for (int minuto = 0; minuto &lt; params.duracionMinutos(); minuto++) {</span>
+<span class="nc bnc" id="L200" title="All 4 branches missed.">                while (pausado &amp;&amp; !detenido) {</span>
+<span class="nc" id="L201">                    dormir(100);</span>
+                }
+<span class="nc bnc" id="L203" title="All 2 branches missed.">                if (detenido) {</span>
+<span class="nc" id="L204">                    break;</span>
+                }
+<span class="nc bnc" id="L206" title="All 2 branches missed.">                if (minuto &gt; 0) {</span>
+<span class="nc" id="L207">                    relojSim.avanzar(Duration.ofMinutes(1));</span>
+                }
+
+<span class="nc" id="L210">                ZonedDateTime ahoraZoned = relojSim.ahoraZoned();</span>
+<span class="nc" id="L211">                List&lt;Local&gt; localesAbiertos = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L212" title="All 2 branches missed.">                for (Local l : locales) {</span>
+<span class="nc bnc" id="L213" title="All 2 branches missed.">                    if (localSim.estaAbierto(l, ahoraZoned)) {</span>
+<span class="nc" id="L214">                        localesAbiertos.add(l);</span>
+                    }
+<span class="nc" id="L216">                }</span>
+
+<span class="nc bnc" id="L218" title="All 2 branches missed.">                if (!localesAbiertos.isEmpty()) {</span>
+<span class="nc" id="L219">                    PasoResultado paso = simularPaso(</span>
+<span class="nc" id="L220">                            minuto, params, simulacion.getId(), usuarios, locales, localesAbiertos,</span>
+<span class="nc" id="L221">                            objetivoId, curvasReales, rng, reporteSim, votoSim, relojSim);</span>
+<span class="nc" id="L222">                    honestos += paso.honestos();</span>
+<span class="nc" id="L223">                    maliciosos += paso.maliciosos();</span>
+<span class="nc" id="L224">                    totalReportes = honestos + maliciosos;</span>
+                }
+
+                // Cada 15 minutos simulados se guarda la fotografía de cada local abierto en estado_franja
+<span class="nc bnc" id="L228" title="All 4 branches missed.">                if ((minuto + 1) % 15 == 0 &amp;&amp; !localesAbiertos.isEmpty()) {</span>
+<span class="nc" id="L229">                    guardarFranjasQuinceMinutos(</span>
+<span class="nc" id="L230">                            minuto, simulacion.getId(), localesAbiertos, curvasReales,</span>
+<span class="nc" id="L231">                            reporteSim, relojSim.instant(), franjasEvaluables);</span>
+                }
+
+<span class="nc bnc" id="L234" title="All 2 branches missed.">                if (alProgresar != null) {</span>
+<span class="nc" id="L235">                    alProgresar.accept(new ProgresoSimulacion(</span>
+<span class="nc" id="L236">                            minuto + 1, params.duracionMinutos(), relojSim.ahoraZoned(), totalReportes));</span>
+                }
+
+<span class="nc" id="L239">                dormir(Math.max(1L, 60_000L / params.velocidad()));</span>
+            }
+
+<span class="nc" id="L242">            InformeEvaluacion informe = evaluar(</span>
+<span class="nc" id="L243">                    simulacion.getId(), params.semilla(), franjasEvaluables, honestos, maliciosos);</span>
+<span class="nc" id="L244">            simulacionRepository.actualizarResultado(</span>
+<span class="nc" id="L245">                    simulacion.getId(),</span>
+<span class="nc" id="L246">                    Instant.now(),</span>
+                    EstadoSimulacion.COMPLETADA,
+<span class="nc" id="L248">                    BigDecimal.valueOf(informe.errorMedioAforo()).setScale(3, RoundingMode.HALF_UP),</span>
+<span class="nc" id="L249">                    BigDecimal.valueOf(informe.pctFranjasCorrectas()).setScale(2, RoundingMode.HALF_UP));</span>
+<span class="nc" id="L250">            return informe;</span>
+<span class="nc" id="L251">        } catch (RuntimeException e) {</span>
+            // CU-12 E-02 / CL-33: error en mitad deja la simulación como INCOMPLETA conservando lo generado
+<span class="nc" id="L253">            InformeEvaluacion parcial = evaluar(</span>
+<span class="nc" id="L254">                    simulacion.getId(), params.semilla(), franjasEvaluables, honestos, maliciosos);</span>
+<span class="nc" id="L255">            simulacionRepository.actualizarResultado(</span>
+<span class="nc" id="L256">                    simulacion.getId(),</span>
+<span class="nc" id="L257">                    Instant.now(),</span>
+                    EstadoSimulacion.INCOMPLETA,
+<span class="nc" id="L259">                    BigDecimal.valueOf(parcial.errorMedioAforo()).setScale(3, RoundingMode.HALF_UP),</span>
+<span class="nc" id="L260">                    BigDecimal.valueOf(parcial.pctFranjasCorrectas()).setScale(2, RoundingMode.HALF_UP));</span>
+<span class="nc" id="L261">            throw e;</span>
+        } finally {
+<span class="nc" id="L263">            enEjecucion = false;</span>
+<span class="nc" id="L264">            eventBus.desuscribir(EstadoLocalCambiado.class, capturaEstado);</span>
+        }
+    }
+
+    /**
+     * RF-25 / OE-04: compara el nivel de aforo consensuado en cada franja de 15 min
+     * contra la curva real simulada. Se considera correcta si |consensuado - real| &lt;= 1.
+     */
+    public InformeEvaluacion evaluar(long simulacionId, long semilla, List&lt;RegistroFranja&gt; franjas,
+                                     int honestos, int maliciosos) {
+<span class="nc" id="L274">        int conDatos = 0;</span>
+<span class="nc" id="L275">        int correctas = 0;</span>
+<span class="nc" id="L276">        double sumaError = 0.0;</span>
+<span class="nc" id="L277">        Map&lt;Long, List&lt;Integer&gt;&gt; erroresPorLocal = new HashMap&lt;&gt;();</span>
+
+<span class="nc bnc" id="L279" title="All 2 branches missed.">        for (RegistroFranja f : franjas) {</span>
+<span class="nc" id="L280">            EstadoLocal e = f.estadoConsensuado();</span>
+<span class="nc bnc" id="L281" title="All 4 branches missed.">            if (!e.suficiente() || e.nivelAforo() == null) {</span>
+<span class="nc" id="L282">                continue;</span>
+            }
+<span class="nc" id="L284">            int err = Math.abs(e.nivelAforo() - f.aforoReal());</span>
+<span class="nc" id="L285">            conDatos++;</span>
+<span class="nc" id="L286">            sumaError += err;</span>
+<span class="nc bnc" id="L287" title="All 2 branches missed.">            if (err &lt;= 1) {</span>
+<span class="nc" id="L288">                correctas++;</span>
+            }
+<span class="nc" id="L290">            erroresPorLocal.computeIfAbsent(f.localId(), k -&gt; new ArrayList&lt;&gt;()).add(err);</span>
+<span class="nc" id="L291">        }</span>
+
+<span class="nc bnc" id="L293" title="All 2 branches missed.">        double errorMedio = conDatos == 0 ? 0.0 : sumaError / conDatos;</span>
+<span class="nc bnc" id="L294" title="All 2 branches missed.">        double pctCorrectas = conDatos == 0 ? 0.0 : (correctas * 100.0) / conDatos;</span>
+
+<span class="nc" id="L296">        Map&lt;Long, Double&gt; mediaLocal = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L297" title="All 2 branches missed.">        for (var entry : erroresPorLocal.entrySet()) {</span>
+<span class="nc" id="L298">            double s = 0.0;</span>
+<span class="nc bnc" id="L299" title="All 2 branches missed.">            for (int v : entry.getValue()) {</span>
+<span class="nc" id="L300">                s += v;</span>
+<span class="nc" id="L301">            }</span>
+<span class="nc" id="L302">            mediaLocal.put(entry.getKey(), s / entry.getValue().size());</span>
+<span class="nc" id="L303">        }</span>
+
+<span class="nc" id="L305">        return new InformeEvaluacion(</span>
+                simulacionId,
+                semilla,
+                EstadoSimulacion.COMPLETADA,
+<span class="nc" id="L309">                franjas.size(),</span>
+                conDatos,
+                errorMedio,
+                pctCorrectas,
+                honestos,
+                maliciosos,
+                mediaLocal
+        );
+    }
+
+    private PasoResultado simularPaso(int minuto,
+                            ParametrosSimulacion params,
+                            long simulacionId,
+                            List&lt;Usuario&gt; usuarios,
+                            List&lt;Local&gt; todosLocales,
+                            List&lt;Local&gt; localesAbiertos,
+                            long objetivoId,
+                            Map&lt;Long, int[]&gt; curvasReales,
+                            Random rng,
+                            ReporteService reporteSim,
+                            VotoService votoSim,
+                            RelojSimulado relojSim) {
+<span class="nc" id="L331">        int honestos = 0;</span>
+<span class="nc" id="L332">        int maliciosos = 0;</span>
+<span class="nc" id="L333">        Local localObjetivo = buscarEnLista(localesAbiertos, objetivoId);</span>
+
+<span class="nc bnc" id="L335" title="All 2 branches missed.">        for (int i = 0; i &lt; usuarios.size(); i++) {</span>
+<span class="nc" id="L336">            Usuario u = usuarios.get(i);</span>
+<span class="nc" id="L337">            PerfilSimulado perfil = u.getPerfilSimulado();</span>
+
+<span class="nc bnc" id="L339" title="All 2 branches missed.">            if (perfil == PerfilSimulado.COORDINADO) {</span>
+                // Los grupos coordinados actúan juntos cada 20 minutos sobre el local objetivo
+<span class="nc bnc" id="L341" title="All 4 branches missed.">                if (localObjetivo != null &amp;&amp; minuto % 20 == 2) {</span>
+<span class="nc" id="L342">                    int aforoReal = curvasReales.get(localObjetivo.getId())[minuto];</span>
+<span class="nc bnc" id="L343" title="All 2 branches missed.">                    int aforoFalso = aforoReal &gt;= 3 ? 1 : 5;</span>
+<span class="nc bnc" id="L344" title="All 2 branches missed.">                    int colaFalsa = aforoReal &gt;= 3 ? 0 : 75;</span>
+<span class="nc bnc" id="L345" title="All 2 branches missed.">                    if (intentarReportar(u, localObjetivo, aforoFalso, colaFalsa, simulacionId, true, rng, reporteSim)) {</span>
+<span class="nc" id="L346">                        maliciosos++;</span>
+                    }
+<span class="nc" id="L348">                }</span>
+                continue;
+            }
+
+            // Cada usuario honesto o troll tiene ~10 % de probabilidad por minuto de generar actividad
+<span class="nc bnc" id="L353" title="All 2 branches missed.">            if (rng.nextDouble() &gt; 0.10) {</span>
+<span class="nc" id="L354">                continue;</span>
+            }
+<span class="nc" id="L356">            Local destino = localesAbiertos.get(rng.nextInt(localesAbiertos.size()));</span>
+<span class="nc" id="L357">            int aforoReal = curvasReales.get(destino.getId())[minuto];</span>
+
+<span class="nc bnc" id="L359" title="All 2 branches missed.">            if (perfil == PerfilSimulado.HONESTO) {</span>
+<span class="nc bnc" id="L360" title="All 4 branches missed.">                int ruido = rng.nextInt(10) &lt; 7 ? 0 : (rng.nextBoolean() ? 1 : -1);</span>
+<span class="nc" id="L361">                int aforo = Math.max(1, Math.min(5, aforoReal + ruido));</span>
+<span class="nc" id="L362">                int cola = Math.max(0, (aforoReal - 1) * 7 + (rng.nextInt(3) - 1) * 5);</span>
+<span class="nc bnc" id="L363" title="All 2 branches missed.">                if (intentarReportar(u, destino, aforo, cola, simulacionId, false, rng, reporteSim)) {</span>
+<span class="nc" id="L364">                    honestos++;</span>
+                }
+<span class="nc" id="L366">                intentarVotar(u, destino, aforoReal, rng, reporteSim, votoSim);</span>
+<span class="nc bnc" id="L367" title="All 2 branches missed.">            } else if (perfil == PerfilSimulado.TROLL) {</span>
+<span class="nc bnc" id="L368" title="All 2 branches missed.">                int aforoFalso = aforoReal &gt;= 3 ? 1 : 5;</span>
+<span class="nc bnc" id="L369" title="All 2 branches missed.">                int colaFalsa = aforoReal &gt;= 3 ? 0 : 80;</span>
+<span class="nc bnc" id="L370" title="All 2 branches missed.">                if (intentarReportar(u, destino, aforoFalso, colaFalsa, simulacionId, true, rng, reporteSim)) {</span>
+<span class="nc" id="L371">                    maliciosos++;</span>
+                }
+            }
+        }
+<span class="nc" id="L375">        return new PasoResultado(honestos, maliciosos);</span>
+    }
+
+    private boolean intentarReportar(Usuario u, Local local, int aforo, int cola,
+                                     long simId, boolean esMalicioso, Random rng, ReporteService reporteSim) {
+        // Desplazamiento aleatorio dentro de ~35 m del local para pasar la geocerca
+<span class="nc" id="L381">        double dLat = (rng.nextDouble() - 0.5) * 0.0005;</span>
+<span class="nc" id="L382">        double dLon = (rng.nextDouble() - 0.5) * 0.0005;</span>
+<span class="nc" id="L383">        Coordenada pos = new Coordenada(</span>
+<span class="nc" id="L384">                local.getUbicacion().latitud() + dLat,</span>
+<span class="nc" id="L385">                local.getUbicacion().longitud() + dLon);</span>
+<span class="nc" id="L386">        DatosReporte datos = new DatosReporte(aforo, cola, null, null);</span>
+        try {
+<span class="nc" id="L388">            reporteSim.emitir(u, local.getId(), pos, 15.0, datos, simId, esMalicioso);</span>
+<span class="nc" id="L389">            return true;</span>
+<span class="nc" id="L390">        } catch (ReglaNegocioException ignorada) {</span>
+<span class="nc" id="L391">            return false;</span>
+        }
+    }
+
+    private void intentarVotar(Usuario u, Local local, int aforoReal, Random rng,
+                               ReporteService reporteSim, VotoService votoSim) {
+<span class="nc bnc" id="L397" title="All 2 branches missed.">        if (rng.nextDouble() &gt; 0.35) {</span>
+<span class="nc" id="L398">            return;</span>
+        }
+<span class="nc" id="L400">        List&lt;Reporte&gt; recientes = reporteSim.recientesDeLocalEnNoche(local.getId());</span>
+<span class="nc bnc" id="L401" title="All 2 branches missed.">        for (Reporte r : recientes) {</span>
+<span class="nc bnc" id="L402" title="All 4 branches missed.">            if (r.getUsuarioId().equals(u.getId()) || r.getEstado() == EstadoReporte.DESCARTADO) {</span>
+<span class="nc" id="L403">                continue;</span>
+            }
+<span class="nc bnc" id="L405" title="All 2 branches missed.">            if (r.getNivelAforo() == null) {</span>
+<span class="nc" id="L406">                continue;</span>
+            }
+<span class="nc bnc" id="L408" title="All 2 branches missed.">            boolean confirma = Math.abs(r.getNivelAforo() - aforoReal) &lt;= 1;</span>
+            try {
+<span class="nc" id="L410">                votoSim.votar(u, r.getId(), local.getUbicacion(), 15.0, confirma);</span>
+<span class="nc" id="L411">                return;</span>
+<span class="nc" id="L412">            } catch (ReglaNegocioException ignorada) {</span>
+                // Si ya votó o no cumple alguna regla, prueba el siguiente
+            }
+<span class="nc" id="L415">        }</span>
+<span class="nc" id="L416">    }</span>
+
+    private List&lt;Usuario&gt; crearUsuariosSimulados(long simId, ParametrosSimulacion params, RelojSimulado relojSim) {
+<span class="nc" id="L419">        int enGrupos = params.numGruposCoordinados() * params.tamanoGrupoCoordinado();</span>
+<span class="nc" id="L420">        int trolls = (int) Math.round(params.numUsuarios() * (params.porcentajeTroll() / 100.0));</span>
+<span class="nc" id="L421">        List&lt;Usuario&gt; lista = new ArrayList&lt;&gt;(params.numUsuarios());</span>
+
+<span class="nc bnc" id="L423" title="All 2 branches missed.">        for (int i = 0; i &lt; params.numUsuarios(); i++) {</span>
+            PerfilSimulado perfil;
+<span class="nc bnc" id="L425" title="All 2 branches missed.">            if (i &lt; enGrupos) {</span>
+<span class="nc" id="L426">                perfil = PerfilSimulado.COORDINADO;</span>
+<span class="nc bnc" id="L427" title="All 2 branches missed.">            } else if (i &lt; enGrupos + trolls) {</span>
+<span class="nc" id="L428">                perfil = PerfilSimulado.TROLL;</span>
+            } else {
+<span class="nc" id="L430">                perfil = PerfilSimulado.HONESTO;</span>
+            }
+<span class="nc" id="L432">            String alias = &quot;sim_&quot; + simId + &quot;_u&quot; + (i + 1);</span>
+<span class="nc" id="L433">            String email = alias + &quot;@sim.feasthook.local&quot;;</span>
+<span class="nc" id="L434">            Usuario u = new Usuario(</span>
+                    null,
+                    alias,
+                    email,
+                    HASH_SIMULADO,
+                    Rol.USUARIO,
+<span class="nc" id="L440">                    Reputacion.inicial(),</span>
+                    EstadoCuenta.ACTIVA,
+                    null,
+                    true,
+                    perfil,
+<span class="nc" id="L445">                    relojSim.instant()</span>
+            );
+<span class="nc" id="L447">            lista.add(usuarioRepository.guardar(u));</span>
+        }
+<span class="nc" id="L449">        return lista;</span>
+    }
+
+    private Map&lt;Long, int[]&gt; generarCurvasReales(List&lt;Local&gt; locales, int duracionMin, Random rng) {
+<span class="nc" id="L453">        Map&lt;Long, int[]&gt; curvas = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L454" title="All 2 branches missed.">        for (Local l : locales) {</span>
+<span class="nc" id="L455">            int[] valores = new int[duracionMin];</span>
+<span class="nc" id="L456">            int picoMin = Math.min(duracionMin - 1, Math.max(20, (int) (duracionMin * 0.45) + rng.nextInt(41) - 20));</span>
+<span class="nc" id="L457">            int picoAforo = 4 + rng.nextInt(2);</span>
+<span class="nc" id="L458">            double ancho = Math.max(30.0, duracionMin * 0.35);</span>
+
+<span class="nc bnc" id="L460" title="All 2 branches missed.">            for (int m = 0; m &lt; duracionMin; m++) {</span>
+<span class="nc" id="L461">                double dist = (m - picoMin) / ancho;</span>
+<span class="nc" id="L462">                double curva = 1.0 + (picoAforo - 1.0) * Math.exp(-0.5 * dist * dist);</span>
+<span class="nc" id="L463">                valores[m] = Math.max(1, Math.min(5, (int) Math.round(curva)));</span>
+            }
+<span class="nc" id="L465">            curvas.put(l.getId(), valores);</span>
+<span class="nc" id="L466">        }</span>
+<span class="nc" id="L467">        return curvas;</span>
+    }
+
+    private List&lt;Local&gt; cargarLocalesOrdenados(List&lt;Long&gt; ids) {
+<span class="nc" id="L471">        List&lt;Local&gt; resultado = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L472" title="All 2 branches missed.">        for (Long id : ids) {</span>
+<span class="nc" id="L473">            localRepository.buscarPorId(id)</span>
+<span class="nc" id="L474">                    .filter(Local::isActivo)</span>
+<span class="nc" id="L475">                    .ifPresent(resultado::add);</span>
+<span class="nc" id="L476">        }</span>
+<span class="nc" id="L477">        resultado.sort(Comparator.comparingLong(Local::getId));</span>
+<span class="nc" id="L478">        return resultado;</span>
+    }
+
+    private Local buscarEnLista(List&lt;Local&gt; lista, long id) {
+<span class="nc bnc" id="L482" title="All 2 branches missed.">        for (Local l : lista) {</span>
+<span class="nc bnc" id="L483" title="All 2 branches missed.">            if (l.getId().equals(id)) {</span>
+<span class="nc" id="L484">                return l;</span>
+            }
+<span class="nc" id="L486">        }</span>
+<span class="nc" id="L487">        return null;</span>
+    }
+
+    private static void dormir(long ms) {
+        try {
+<span class="nc" id="L492">            Thread.sleep(ms);</span>
+<span class="nc" id="L493">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L494">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L495">        }</span>
+<span class="nc" id="L496">    }</span>
+
+    public void pausar() {
+<span class="nc" id="L499">        this.pausado = true;</span>
+<span class="nc" id="L500">    }</span>
+
+    public void reanudar() {
+<span class="nc" id="L503">        this.pausado = false;</span>
+<span class="nc" id="L504">    }</span>
+
+    public void detener() {
+<span class="nc" id="L507">        this.detenido = true;</span>
+<span class="nc" id="L508">    }</span>
+
+    public boolean isEnEjecucion() {
+<span class="nc" id="L511">        return enEjecucion;</span>
+    }
+
+    public boolean isPausado() {
+<span class="nc" id="L515">        return pausado;</span>
+    }
+
+    public RelojSimulado getRelojActivo() {
+<span class="nc" id="L519">        return relojActivo;</span>
+    }
+
+    public Map&lt;Long, EstadoLocal&gt; getEstadosEnVivo() {
+<span class="nc" id="L523">        return estadosEnVivo;</span>
+    }
+
+    public List&lt;Simulacion&gt; listarSimulaciones() {
+<span class="nc" id="L527">        return simulacionRepository.listarTodas();</span>
+    }
+
+    private void guardarFranjasQuinceMinutos(int minuto,
+                                             long simulacionId,
+                                             List&lt;Local&gt; localesAbiertos,
+                                             Map&lt;Long, int[]&gt; curvasReales,
+                                             ReporteService reporteSim,
+                                             Instant franjaInicio,
+                                             List&lt;RegistroFranja&gt; franjasEvaluables) {
+<span class="nc" id="L537">        transactionManager.enTransaccion(() -&gt; {</span>
+<span class="nc bnc" id="L538" title="All 2 branches missed.">            for (Local l : localesAbiertos) {</span>
+<span class="nc" id="L539">                EstadoLocal estado = reporteSim.calcularEstadoActual(l.getId());</span>
+<span class="nc" id="L540">                estadoFranjaRepository.guardarOActualizar(new EstadoFranja(</span>
+                        null,
+<span class="nc" id="L542">                        l.getId(),</span>
+                        franjaInicio,
+<span class="nc" id="L544">                        estado.nivelAforo(),</span>
+<span class="nc" id="L545">                        estado.colaMin(),</span>
+<span class="nc" id="L546">                        estado.precioEntrada(),</span>
+<span class="nc" id="L547">                        estado.precioCopa(),</span>
+<span class="nc" id="L548">                        estado.fiabilidad(),</span>
+<span class="nc" id="L549">                        estado.pesoTotal(),</span>
+<span class="nc" id="L550">                        estado.nReportes(),</span>
+<span class="nc" id="L551">                        simulacionId</span>
+                ));
+<span class="nc" id="L553">                int aforoReal = curvasReales.get(l.getId())[minuto];</span>
+<span class="nc" id="L554">                franjasEvaluables.add(new RegistroFranja(l.getId(), aforoReal, estado));</span>
+<span class="nc" id="L555">            }</span>
+<span class="nc" id="L556">        });</span>
+<span class="nc" id="L557">    }</span>
+
+<span class="nc" id="L559">    public record RegistroFranja(long localId, int aforoReal, EstadoLocal estadoConsensuado) {</span>
+    }
+
+<span class="nc" id="L562">    private record PasoResultado(int honestos, int maliciosos) {</span>
+    }
+
+<span class="nc" id="L565">    public record ProgresoSimulacion(int minutoActual, int duracionTotal, ZonedDateTime horaSimulada, int reportesEmitidos) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

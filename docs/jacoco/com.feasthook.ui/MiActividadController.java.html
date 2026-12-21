@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MiActividadController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">MiActividadController.java</span></div><h1>MiActividadController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.modelo.CambioReputacion;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXML;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Controlador de la pantalla P-06: reputación, historial de cambios y mis reportes (RF-19).
+ */
+<span class="nc" id="L22">public class MiActividadController implements Navegador.ControladorVista {</span>
+
+<span class="nc" id="L24">    private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern(&quot;dd/MM HH:mm&quot;);</span>
+
+    @FXML private Label lblResumenUsuario;
+    @FXML private Label lblReputacionActual;
+    @FXML private ListView&lt;String&gt; listaMisReportes;
+    @FXML private ListView&lt;String&gt; listaCambios;
+    @FXML private ListView&lt;Local&gt; listaFavoritos;
+
+    private AppContext contexto;
+    private Navegador navegador;
+
+    @Override
+    public void inicializar(AppContext contexto, Navegador navegador) {
+<span class="nc" id="L37">        this.contexto = contexto;</span>
+<span class="nc" id="L38">        this.navegador = navegador;</span>
+<span class="nc" id="L39">        listaFavoritos.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local item, boolean empty) {
+<span class="nc" id="L42">                super.updateItem(item, empty);</span>
+<span class="nc bnc" id="L43" title="All 4 branches missed.">                setText(empty || item == null ? null : item.getNombre() + &quot; (&quot; + item.getTipo().getEtiqueta() + &quot;)&quot;);</span>
+<span class="nc" id="L44">            }</span>
+        });
+<span class="nc" id="L46">        cargarDatos();</span>
+<span class="nc" id="L47">    }</span>
+
+    @FXML
+    protected void cargarDatos() {
+<span class="nc" id="L51">        Usuario sesion = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">        if (sesion == null) {</span>
+<span class="nc" id="L53">            navegador.irALogin();</span>
+<span class="nc" id="L54">            return;</span>
+        }
+
+<span class="nc" id="L57">        Usuario usuario = contexto.getReputacionService()</span>
+<span class="nc" id="L58">                .recargarUsuario(sesion.getId())</span>
+<span class="nc" id="L59">                .orElse(sesion);</span>
+<span class="nc" id="L60">        contexto.getSesionActual().iniciar(usuario);</span>
+
+<span class="nc" id="L62">        lblResumenUsuario.setText(usuario.getAlias() + &quot; · &quot; + usuario.getEstado());</span>
+<span class="nc" id="L63">        lblReputacionActual.setText(&quot;Reputación actual: &quot; + usuario.getReputacion().valor() + &quot; (rango 0.10 – 2.00)&quot;);</span>
+
+<span class="nc" id="L65">        Map&lt;Long, String&gt; nombresLocal = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">        for (Local l : contexto.getLocalService().listarActivos()) {</span>
+<span class="nc" id="L67">            nombresLocal.put(l.getId(), l.getNombre());</span>
+<span class="nc" id="L68">        }</span>
+
+<span class="nc" id="L70">        ZoneId zona = contexto.getReloj().getZone();</span>
+<span class="nc" id="L71">        List&lt;Reporte&gt; reportes = contexto.getReporteService().listarDeUsuario(usuario.getId());</span>
+<span class="nc" id="L72">        listaMisReportes.getItems().clear();</span>
+<span class="nc bnc" id="L73" title="All 2 branches missed.">        for (Reporte r : reportes) {</span>
+<span class="nc" id="L74">            String nombre = nombresLocal.getOrDefault(r.getLocalId(), &quot;Local #&quot; + r.getLocalId());</span>
+<span class="nc" id="L75">            String fecha = FECHA_FMT.format(r.getInstante().atZone(zona));</span>
+<span class="nc" id="L76">            listaMisReportes.getItems().add(String.format(&quot;[%s] %s · %s · %s&quot;,</span>
+<span class="nc" id="L77">                    r.getEstado().name(), nombre, fecha, resumirValores(r)));</span>
+<span class="nc" id="L78">        }</span>
+<span class="nc bnc" id="L79" title="All 2 branches missed.">        if (reportes.isEmpty()) {</span>
+<span class="nc" id="L80">            listaMisReportes.getItems().add(&quot;Todavía no has enviado ningún reporte.&quot;);</span>
+        }
+
+<span class="nc" id="L83">        List&lt;CambioReputacion&gt; cambios = contexto.getReputacionService().historialDe(usuario.getId());</span>
+<span class="nc" id="L84">        listaCambios.getItems().clear();</span>
+<span class="nc bnc" id="L85" title="All 2 branches missed.">        for (CambioReputacion c : cambios) {</span>
+<span class="nc" id="L86">            String fecha = FECHA_FMT.format(c.getInstante().atZone(zona));</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">            String signo = c.getDelta().signum() &gt;= 0 ? &quot;+&quot; : &quot;&quot;;</span>
+<span class="nc" id="L88">            listaCambios.getItems().add(String.format(&quot;%s · %s%s → %s · %s&quot;,</span>
+<span class="nc" id="L89">                    fecha, signo, c.getDelta(), c.getValorResultante(), c.getMotivo()));</span>
+<span class="nc" id="L90">        }</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">        if (cambios.isEmpty()) {</span>
+<span class="nc" id="L92">            listaCambios.getItems().add(&quot;Sin variaciones de reputación registradas todavía.&quot;);</span>
+        }
+
+<span class="nc" id="L95">        List&lt;Local&gt; favoritos = contexto.getFavoritoService().listarFavoritos(usuario.getId());</span>
+<span class="nc" id="L96">        listaFavoritos.getItems().setAll(favoritos);</span>
+<span class="nc" id="L97">    }</span>
+
+    @FXML
+    private void alQuitarFavorito() {
+<span class="nc" id="L101">        Local sel = listaFavoritos.getSelectionModel().getSelectedItem();</span>
+<span class="nc" id="L102">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L103" title="All 4 branches missed.">        if (sel != null &amp;&amp; u != null) {</span>
+<span class="nc" id="L104">            contexto.getFavoritoService().quitar(u, sel.getId());</span>
+<span class="nc" id="L105">            cargarDatos();</span>
+        }
+<span class="nc" id="L107">    }</span>
+
+    private String resumirValores(Reporte r) {
+<span class="nc" id="L110">        StringBuilder sb = new StringBuilder();</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">        if (r.getNivelAforo() != null) sb.append(&quot;Aforo &quot;).append(r.getNivelAforo()).append(&quot;/5&quot;);</span>
+<span class="nc bnc" id="L112" title="All 2 branches missed.">        if (r.getColaMin() != null) {</span>
+<span class="nc bnc" id="L113" title="All 2 branches missed.">            if (!sb.isEmpty()) sb.append(&quot;, &quot;);</span>
+<span class="nc" id="L114">            sb.append(&quot;Cola &quot;).append(r.getColaMin()).append(&quot;m&quot;);</span>
+        }
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        if (r.getPrecioEntrada() != null) {</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">            if (!sb.isEmpty()) sb.append(&quot;, &quot;);</span>
+<span class="nc" id="L118">            sb.append(String.format(&quot;Entr. %.2f€&quot;, r.getPrecioEntrada()));</span>
+        }
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        if (r.getPrecioCopa() != null) {</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">            if (!sb.isEmpty()) sb.append(&quot;, &quot;);</span>
+<span class="nc" id="L122">            sb.append(String.format(&quot;Copa %.2f€&quot;, r.getPrecioCopa()));</span>
+        }
+<span class="nc" id="L124">        return sb.toString();</span>
+    }
+
+    @FXML
+    private void alVolverMapa() {
+<span class="nc" id="L129">        navegador.irAMapa();</span>
+<span class="nc" id="L130">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

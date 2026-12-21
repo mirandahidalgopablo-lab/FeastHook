@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VotoService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">VotoService.java</span></div><h1>VotoService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.LimiteVotosException;
+import com.feasthook.excepcion.OperacionNoPermitidaException;
+import com.feasthook.excepcion.VotoDuplicadoException;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.EstadoReporte;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.Usuario;
+import com.feasthook.modelo.Voto;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.ReporteRepository;
+import com.feasthook.persistencia.UsuarioRepository;
+import com.feasthook.persistencia.VotoRepository;
+import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.util.EstadoLocalCambiado;
+import com.feasthook.util.EventBus;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Emisión y validación de votos sobre reportes recientes (RN-04.3 a RN-04.5, CU-06, RNF-07).
+ */
+public class VotoService {
+
+    private final VotoRepository votoRepository;
+    private final ReporteRepository reporteRepository;
+    private final LocalRepository localRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final GeocercaService geocercaService;
+    private final HorarioService horarioService;
+    private final ReporteService reporteService;
+    private final ReputacionService reputacionService;
+    private final TransactionManager transactionManager;
+    private final EventBus eventBus;
+    private final Clock reloj;
+    private final int tMaxMin;
+    private final double saldoDescarte;
+    private final int maxPorNoche;
+    private final int corroboracionMin;
+    private final int corroboracionUsuarios;
+
+    public VotoService(VotoRepository votoRepository,
+                       ReporteRepository reporteRepository,
+                       LocalRepository localRepository,
+                       UsuarioRepository usuarioRepository,
+                       GeocercaService geocercaService,
+                       HorarioService horarioService,
+                       ReporteService reporteService,
+                       ReputacionService reputacionService,
+                       TransactionManager transactionManager,
+                       EventBus eventBus,
+                       Configuracion config,
+<span class="fc" id="L64">                       Clock reloj) {</span>
+<span class="fc" id="L65">        this.votoRepository = votoRepository;</span>
+<span class="fc" id="L66">        this.reporteRepository = reporteRepository;</span>
+<span class="fc" id="L67">        this.localRepository = localRepository;</span>
+<span class="fc" id="L68">        this.usuarioRepository = usuarioRepository;</span>
+<span class="fc" id="L69">        this.geocercaService = geocercaService;</span>
+<span class="fc" id="L70">        this.horarioService = horarioService;</span>
+<span class="fc" id="L71">        this.reporteService = reporteService;</span>
+<span class="fc" id="L72">        this.reputacionService = reputacionService;</span>
+<span class="fc" id="L73">        this.transactionManager = transactionManager;</span>
+<span class="fc" id="L74">        this.eventBus = eventBus;</span>
+<span class="fc" id="L75">        this.reloj = reloj;</span>
+<span class="fc" id="L76">        this.tMaxMin = config.entero(&quot;consenso.tMaxMin&quot;);</span>
+<span class="fc" id="L77">        this.saldoDescarte = config.decimal(&quot;voto.saldoDescarte&quot;);</span>
+<span class="fc" id="L78">        this.maxPorNoche = config.entero(&quot;voto.maxPorNoche&quot;);</span>
+<span class="fc" id="L79">        this.corroboracionMin = config.entero(&quot;consenso.corroboracionMin&quot;);</span>
+<span class="fc" id="L80">        this.corroboracionUsuarios = config.entero(&quot;consenso.corroboracionUsuarios&quot;);</span>
+<span class="fc" id="L81">    }</span>
+
+    /**
+     * Registra un voto (confirmar o desmentir) y resuelve el reporte si alcanza el saldo de descarte,
+     * todo dentro de una única transacción (RNF-07, CL-11).
+     */
+    public Voto votar(Usuario votante, long reporteId, Coordenada posicion, double precisionMetros, boolean confirma) {
+<span class="fc" id="L88">        ValidadorAcceso.verificarPermisoParticipacion(votante, &quot;votar reportes&quot;);</span>
+<span class="fc" id="L89">        Instant ahora = reloj.instant();</span>
+
+<span class="fc" id="L91">        ResultadoVoto resultado = transactionManager.enTransaccion(() -&gt; {</span>
+            // CL-11: bloqueo de fila para evitar que dos votos simultáneos resuelvan dos veces
+<span class="fc" id="L93">            Reporte reporte = reporteRepository.bloquearParaResolver(reporteId)</span>
+<span class="pc" id="L94">                    .orElseThrow(() -&gt; new DatoInvalidoException(&quot;El reporte ya no existe&quot;));</span>
+
+            // RN-04.3 / CL-22: nadie puede votar su propio reporte
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            if (reporte.getUsuarioId().equals(votante.getId())) {</span>
+<span class="fc" id="L98">                throw new OperacionNoPermitidaException(&quot;No puedes votar tu propio reporte&quot;);</span>
+            }
+
+            // RN-04.3 / CL-14: el reporte debe tener menos de t_max minutos
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            if (reporte.edadMinutos(ahora) &gt;= tMaxMin) {</span>
+<span class="fc" id="L103">                throw new DatoInvalidoException(&quot;Este reporte ha caducado y ya no admite votos&quot;);</span>
+            }
+
+<span class="fc bfc" id="L106" title="All 2 branches covered.">            if (reporte.getEstado() == EstadoReporte.CONSENSUADO</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">                    || reporte.getEstado() == EstadoReporte.DESCARTADO) {</span>
+<span class="fc" id="L108">                throw new DatoInvalidoException(&quot;Este reporte ya está resuelto&quot;);</span>
+            }
+
+<span class="fc" id="L111">            Local local = localRepository.buscarPorId(reporte.getLocalId())</span>
+<span class="pc" id="L112">                    .orElseThrow(() -&gt; new DatoInvalidoException(&quot;El local del reporte ya no existe&quot;));</span>
+
+            // RN-04.3: el votante debe estar dentro de la geocerca del local
+<span class="fc" id="L115">            geocercaService.validarPresencia(posicion, precisionMetros, local);</span>
+
+            // RN-04.3 / CL-09: como máximo un voto por usuario y reporte
+<span class="fc bfc" id="L118" title="All 2 branches covered.">            if (votoRepository.existeVoto(reporteId, votante.getId())) {</span>
+<span class="fc" id="L119">                throw new VotoDuplicadoException();</span>
+            }
+
+            // RN-04.5: máximo 20 votos por noche operativa
+<span class="fc" id="L123">            LocalDate nocheActual = horarioService.nocheOperativa(ahora);</span>
+<span class="fc" id="L124">            int votosEnNoche = votoRepository.contarDeUsuarioEnNoche(votante.getId(), nocheActual);</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">            if (votosEnNoche &gt;= maxPorNoche) {</span>
+<span class="fc" id="L126">                throw new LimiteVotosException(maxPorNoche);</span>
+            }
+
+            // RN-04.4: el peso del voto es la reputación actual del votante
+<span class="fc" id="L130">            Usuario votanteActual = usuarioRepository.buscarPorId(votante.getId())</span>
+<span class="pc" id="L131">                    .orElseThrow(() -&gt; new DatoInvalidoException(&quot;Usuario no encontrado&quot;));</span>
+
+<span class="fc" id="L133">            Voto nuevo = new Voto(</span>
+                    null,
+<span class="fc" id="L135">                    reporteId,</span>
+<span class="fc" id="L136">                    votanteActual.getId(),</span>
+                    ahora,
+                    confirma,
+<span class="fc" id="L139">                    votanteActual.getReputacion().valor()</span>
+            );
+<span class="fc" id="L141">            Voto guardado = votoRepository.guardar(nuevo);</span>
+
+<span class="fc" id="L143">            boolean cambioEstado = evaluarCambioEstadoPorVotos(reporte);</span>
+<span class="fc" id="L144">            return new ResultadoVoto(guardado, reporte.getLocalId(), cambioEstado);</span>
+        });
+
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        if (resultado.cambioEstado()) {</span>
+<span class="fc" id="L148">            reporteService.recalcularYEvaluarAlertas(resultado.localId());</span>
+        }
+<span class="fc" id="L150">        return resultado.voto();</span>
+    }
+
+    public List&lt;Voto&gt; votosDelReporte(long reporteId) {
+<span class="nc" id="L154">        return votoRepository.votosDelReporte(reporteId);</span>
+    }
+
+    public double calcularSaldo(long reporteId) {
+<span class="fc" id="L158">        double saldo = 0.0;</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        for (Voto v : votoRepository.votosDelReporte(reporteId)) {</span>
+<span class="fc" id="L160">            double p = v.getPeso().doubleValue();</span>
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">            saldo += v.isConfirma() ? p : -p;</span>
+<span class="fc" id="L162">        }</span>
+<span class="fc" id="L163">        return saldo;</span>
+    }
+
+    public boolean yaVoto(long reporteId, long usuarioId) {
+<span class="nc" id="L167">        return votoRepository.existeVoto(reporteId, usuarioId);</span>
+    }
+
+    private boolean evaluarCambioEstadoPorVotos(Reporte reporte) {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (reporte.getEstado() == EstadoReporte.VALIDO) {</span>
+<span class="fc" id="L172">            double saldo = calcularSaldo(reporte.getId());</span>
+            // RN-04.4: un reporte VALIDO con saldo ponderado &lt;= -2.0 pasa a DESCARTADO
+<span class="fc bfc" id="L174" title="All 2 branches covered.">            if (saldo &lt;= saldoDescarte) {</span>
+<span class="fc" id="L175">                reporte.cambiarEstado(EstadoReporte.DESCARTADO);</span>
+<span class="fc" id="L176">                reporteRepository.actualizarEstado(reporte.getId(), EstadoReporte.DESCARTADO);</span>
+<span class="fc" id="L177">                reputacionService.alResolver(reporte);</span>
+<span class="fc" id="L178">                return true;</span>
+            }
+<span class="fc" id="L180">            return false;</span>
+        }
+
+        // CU-06 / RN-03.3: un reporte SOSPECHOSO con 2 confirmaciones dentro de 20 min pasa a CONSENSUADO
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        if (reporte.getEstado() == EstadoReporte.SOSPECHOSO) {</span>
+<span class="fc" id="L185">            Instant finVentana = reporte.getInstante().plus(corroboracionMin, ChronoUnit.MINUTES);</span>
+<span class="fc" id="L186">            Set&lt;Long&gt; confirmadores = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">            for (Voto v : votoRepository.votosDelReporte(reporte.getId())) {</span>
+<span class="pc bpc" id="L188" title="2 of 4 branches missed.">                if (v.isConfirma() &amp;&amp; !v.getInstante().isAfter(finVentana)) {</span>
+<span class="fc" id="L189">                    confirmadores.add(v.getUsuarioId());</span>
+                }
+<span class="fc" id="L191">            }</span>
+<span class="pc bpc" id="L192" title="1 of 2 branches missed.">            if (confirmadores.size() &gt;= corroboracionUsuarios) {</span>
+<span class="fc" id="L193">                reporte.cambiarEstado(EstadoReporte.CONSENSUADO);</span>
+<span class="fc" id="L194">                reporteRepository.actualizarEstado(reporte.getId(), EstadoReporte.CONSENSUADO);</span>
+<span class="fc" id="L195">                reputacionService.alResolver(reporte);</span>
+<span class="fc" id="L196">                return true;</span>
+            }
+        }
+<span class="nc" id="L199">        return false;</span>
+    }
+
+<span class="fc" id="L202">    private record ResultadoVoto(Voto voto, long localId, boolean cambioEstado) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

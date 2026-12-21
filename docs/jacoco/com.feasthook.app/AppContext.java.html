@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppContext.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.app</a> &gt; <span class="el_source">AppContext.java</span></div><h1>AppContext.java</h1><pre class="source lang-java linenums">package com.feasthook.app;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.persistencia.AlertaRepository;
+import com.feasthook.persistencia.CambioReputacionRepository;
+import com.feasthook.persistencia.EstadoFranjaRepository;
+import com.feasthook.persistencia.EventoRepository;
+import com.feasthook.persistencia.FavoritoRepository;
+import com.feasthook.persistencia.HorarioRepository;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.NotificacionRepository;
+import com.feasthook.persistencia.ReporteRepository;
+import com.feasthook.persistencia.SimulacionRepository;
+import com.feasthook.persistencia.TramoPrecioRepository;
+import com.feasthook.persistencia.UsuarioRepository;
+import com.feasthook.persistencia.VotoRepository;
+import com.feasthook.persistencia.jdbc.DataSourceProvider;
+import com.feasthook.persistencia.jdbc.JdbcAlertaRepository;
+import com.feasthook.persistencia.jdbc.JdbcCambioReputacionRepository;
+import com.feasthook.persistencia.jdbc.JdbcEstadoFranjaRepository;
+import com.feasthook.persistencia.jdbc.JdbcEventoRepository;
+import com.feasthook.persistencia.jdbc.JdbcFavoritoRepository;
+import com.feasthook.persistencia.jdbc.JdbcHorarioRepository;
+import com.feasthook.persistencia.jdbc.JdbcLocalRepository;
+import com.feasthook.persistencia.jdbc.JdbcNotificacionRepository;
+import com.feasthook.persistencia.jdbc.JdbcReporteRepository;
+import com.feasthook.persistencia.jdbc.JdbcSimulacionRepository;
+import com.feasthook.persistencia.jdbc.JdbcTramoPrecioRepository;
+import com.feasthook.persistencia.jdbc.JdbcUsuarioRepository;
+import com.feasthook.persistencia.jdbc.JdbcVotoRepository;
+import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.servicio.AdminService;
+import com.feasthook.servicio.AlertaService;
+import com.feasthook.servicio.AuthService;
+import com.feasthook.servicio.ConsensoService;
+import com.feasthook.servicio.FavoritoService;
+import com.feasthook.servicio.GeocercaService;
+import com.feasthook.servicio.HorarioService;
+import com.feasthook.servicio.LocalService;
+import com.feasthook.servicio.ParametrosConsenso;
+import com.feasthook.servicio.Planificador;
+import com.feasthook.servicio.PromotorService;
+import com.feasthook.servicio.ReporteService;
+import com.feasthook.servicio.ReputacionService;
+import com.feasthook.servicio.SimuladorNoche;
+import com.feasthook.servicio.TramoPrecioService;
+import com.feasthook.servicio.VotoService;
+import com.feasthook.util.EventBus;
+import com.feasthook.util.RelojAplicacion;
+
+import java.time.Clock;
+import java.time.ZoneId;
+
+/**
+ * Contenedor manual de dependencias de la aplicación.
+ * Construye la configuración, el pool de conexiones, el gestor de transacciones
+ * y todos los repositorios JDBC.
+ */
+public class AppContext {
+
+    private final Configuracion configuracion;
+    private final RelojAplicacion reloj;
+    private final DataSourceProvider dataSourceProvider;
+    private final TransactionManager transactionManager;
+
+    private final UsuarioRepository usuarioRepository;
+    private final LocalRepository localRepository;
+    private final HorarioRepository horarioRepository;
+    private final TramoPrecioRepository tramoPrecioRepository;
+    private final EventoRepository eventoRepository;
+    private final ReporteRepository reporteRepository;
+    private final VotoRepository votoRepository;
+    private final CambioReputacionRepository cambioReputacionRepository;
+    private final FavoritoRepository favoritoRepository;
+    private final AlertaRepository alertaRepository;
+    private final NotificacionRepository notificacionRepository;
+    private final EstadoFranjaRepository estadoFranjaRepository;
+    private final SimulacionRepository simulacionRepository;
+
+    private final SesionActual sesionActual;
+    private final EventBus eventBus;
+    private final AuthService authService;
+    private final HorarioService horarioService;
+    private final LocalService localService;
+    private final GeocercaService geocercaService;
+    private final ConsensoService consensoService;
+    private final ReporteService reporteService;
+    private final ReputacionService reputacionService;
+    private final VotoService votoService;
+    private final Planificador planificador;
+    private final TramoPrecioService tramoPrecioService;
+    private final PromotorService promotorService;
+    private final FavoritoService favoritoService;
+    private final AlertaService alertaService;
+    private final AdminService adminService;
+    private final SimuladorNoche simuladorNoche;
+
+<span class="nc" id="L98">    public AppContext() {</span>
+<span class="nc" id="L99">        this.configuracion = new Configuracion();</span>
+<span class="nc" id="L100">        validarParametros(configuracion);</span>
+<span class="nc" id="L101">        this.reloj = new RelojAplicacion(ZoneId.systemDefault());</span>
+<span class="nc" id="L102">        this.dataSourceProvider = new DataSourceProvider(configuracion);</span>
+<span class="nc" id="L103">        this.transactionManager = new TransactionManager(dataSourceProvider.getDataSource());</span>
+
+<span class="nc" id="L105">        this.usuarioRepository = new JdbcUsuarioRepository(transactionManager);</span>
+<span class="nc" id="L106">        this.localRepository = new JdbcLocalRepository(transactionManager);</span>
+<span class="nc" id="L107">        this.horarioRepository = new JdbcHorarioRepository(transactionManager);</span>
+<span class="nc" id="L108">        this.tramoPrecioRepository = new JdbcTramoPrecioRepository(transactionManager);</span>
+<span class="nc" id="L109">        this.eventoRepository = new JdbcEventoRepository(transactionManager);</span>
+<span class="nc" id="L110">        this.reporteRepository = new JdbcReporteRepository(transactionManager);</span>
+<span class="nc" id="L111">        this.votoRepository = new JdbcVotoRepository(transactionManager);</span>
+<span class="nc" id="L112">        this.cambioReputacionRepository = new JdbcCambioReputacionRepository(transactionManager);</span>
+<span class="nc" id="L113">        this.favoritoRepository = new JdbcFavoritoRepository(transactionManager);</span>
+<span class="nc" id="L114">        this.alertaRepository = new JdbcAlertaRepository(transactionManager);</span>
+<span class="nc" id="L115">        this.notificacionRepository = new JdbcNotificacionRepository(transactionManager);</span>
+<span class="nc" id="L116">        this.estadoFranjaRepository = new JdbcEstadoFranjaRepository(transactionManager);</span>
+<span class="nc" id="L117">        this.simulacionRepository = new JdbcSimulacionRepository(transactionManager);</span>
+
+<span class="nc" id="L119">        this.sesionActual = new SesionActual();</span>
+<span class="nc" id="L120">        this.eventBus = new EventBus();</span>
+<span class="nc" id="L121">        this.authService = new AuthService(usuarioRepository, sesionActual, reloj);</span>
+<span class="nc" id="L122">        this.horarioService = new HorarioService(horarioRepository, configuracion, reloj.getZone());</span>
+<span class="nc" id="L123">        this.horarioService.setModoPrueba(sesionActual::isModoPrueba);</span>
+<span class="nc" id="L124">        this.localService = new LocalService(</span>
+                localRepository, horarioRepository, tramoPrecioRepository, eventoRepository, horarioService);
+<span class="nc" id="L126">        this.geocercaService = new GeocercaService(configuracion);</span>
+<span class="nc" id="L127">        this.consensoService = new ConsensoService(ParametrosConsenso.desde(configuracion));</span>
+<span class="nc" id="L128">        this.reputacionService = new ReputacionService(</span>
+                usuarioRepository, cambioReputacionRepository, sesionActual, configuracion, reloj);
+<span class="nc" id="L130">        this.alertaService = new AlertaService(</span>
+                alertaRepository, notificacionRepository, favoritoRepository, localRepository,
+                localService, transactionManager, configuracion, reloj);
+<span class="nc" id="L133">        this.reporteService = new ReporteService(</span>
+                reporteRepository, localRepository, usuarioRepository,
+                geocercaService, horarioService, consensoService, reputacionService, alertaService,
+                transactionManager, eventBus, configuracion, reloj);
+<span class="nc" id="L137">        this.reporteService.setModoPrueba(sesionActual::isModoPrueba);</span>
+<span class="nc" id="L138">        this.votoService = new VotoService(</span>
+                votoRepository, reporteRepository, localRepository, usuarioRepository,
+                geocercaService, horarioService, reporteService, reputacionService,
+                transactionManager, eventBus, configuracion, reloj);
+<span class="nc" id="L142">        this.planificador = new Planificador(</span>
+                reporteRepository, votoRepository, localService, reporteService,
+                reputacionService, transactionManager, eventBus, configuracion, reloj);
+<span class="nc" id="L145">        this.tramoPrecioService = new TramoPrecioService(</span>
+                localRepository, horarioRepository, tramoPrecioRepository);
+<span class="nc" id="L147">        this.promotorService = new PromotorService(</span>
+                localRepository, horarioRepository, eventoRepository, tramoPrecioService);
+<span class="nc" id="L149">        this.promotorService.alModificarHorario(localService::invalidarHorarios);</span>
+<span class="nc" id="L150">        this.favoritoService = new FavoritoService(favoritoRepository, localRepository, reloj);</span>
+<span class="nc" id="L151">        this.adminService = new AdminService(</span>
+                localRepository, usuarioRepository, reporteRepository, reputacionService, transactionManager);
+<span class="nc" id="L153">        this.simuladorNoche = new SimuladorNoche(</span>
+<span class="nc" id="L154">                configuracion, transactionManager, eventBus, reloj.getZone(),</span>
+                usuarioRepository, localRepository, horarioRepository, tramoPrecioRepository,
+                eventoRepository, reporteRepository, votoRepository, cambioReputacionRepository,
+                favoritoRepository, alertaRepository, notificacionRepository,
+                estadoFranjaRepository, simulacionRepository);
+<span class="nc" id="L159">    }</span>
+
+    private void validarParametros(Configuracion cfg) {
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        if (cfg.entero(&quot;geocerca.radio&quot;) &lt;= 0) {</span>
+<span class="nc" id="L163">            throw new IllegalStateException(&quot;geocerca.radio debe ser mayor que 0&quot;);</span>
+        }
+<span class="nc bnc" id="L165" title="All 2 branches missed.">        if (cfg.entero(&quot;consenso.vidaMediaMin&quot;) &lt;= 0) {</span>
+<span class="nc" id="L166">            throw new IllegalStateException(&quot;consenso.vidaMediaMin debe ser mayor que 0&quot;);</span>
+        }
+<span class="nc bnc" id="L168" title="All 2 branches missed.">        if (cfg.entero(&quot;consenso.tMaxMin&quot;) &lt;= 0) {</span>
+<span class="nc" id="L169">            throw new IllegalStateException(&quot;consenso.tMaxMin debe ser mayor que 0&quot;);</span>
+        }
+<span class="nc bnc" id="L171" title="All 2 branches missed.">        if (cfg.decimal(&quot;consenso.k&quot;) &lt;= 0) {</span>
+<span class="nc" id="L172">            throw new IllegalStateException(&quot;consenso.k debe ser mayor que 0&quot;);</span>
+        }
+<span class="nc bnc" id="L174" title="All 2 branches missed.">        if (cfg.decimal(&quot;consenso.sMin&quot;) &lt;= 0) {</span>
+<span class="nc" id="L175">            throw new IllegalStateException(&quot;consenso.sMin debe ser mayor que 0&quot;);</span>
+        }
+<span class="nc" id="L177">    }</span>
+
+    public void cerrar() {
+<span class="nc" id="L180">        planificador.detener();</span>
+<span class="nc" id="L181">        dataSourceProvider.cerrar();</span>
+<span class="nc" id="L182">    }</span>
+
+    public void setModoPrueba(boolean activo) {
+<span class="nc" id="L185">        sesionActual.setModoPrueba(activo);</span>
+<span class="nc" id="L186">        reloj.activarModoPrueba(activo);</span>
+<span class="nc" id="L187">    }</span>
+
+    public Configuracion getConfiguracion() {
+<span class="nc" id="L190">        return configuracion;</span>
+    }
+
+    public Clock getReloj() {
+<span class="nc" id="L194">        return reloj;</span>
+    }
+
+    public TransactionManager getTransactionManager() {
+<span class="nc" id="L198">        return transactionManager;</span>
+    }
+
+    public UsuarioRepository getUsuarioRepository() {
+<span class="nc" id="L202">        return usuarioRepository;</span>
+    }
+
+    public LocalRepository getLocalRepository() {
+<span class="nc" id="L206">        return localRepository;</span>
+    }
+
+    public HorarioRepository getHorarioRepository() {
+<span class="nc" id="L210">        return horarioRepository;</span>
+    }
+
+    public TramoPrecioRepository getTramoPrecioRepository() {
+<span class="nc" id="L214">        return tramoPrecioRepository;</span>
+    }
+
+    public EventoRepository getEventoRepository() {
+<span class="nc" id="L218">        return eventoRepository;</span>
+    }
+
+    public ReporteRepository getReporteRepository() {
+<span class="nc" id="L222">        return reporteRepository;</span>
+    }
+
+    public VotoRepository getVotoRepository() {
+<span class="nc" id="L226">        return votoRepository;</span>
+    }
+
+    public CambioReputacionRepository getCambioReputacionRepository() {
+<span class="nc" id="L230">        return cambioReputacionRepository;</span>
+    }
+
+    public FavoritoRepository getFavoritoRepository() {
+<span class="nc" id="L234">        return favoritoRepository;</span>
+    }
+
+    public AlertaRepository getAlertaRepository() {
+<span class="nc" id="L238">        return alertaRepository;</span>
+    }
+
+    public NotificacionRepository getNotificacionRepository() {
+<span class="nc" id="L242">        return notificacionRepository;</span>
+    }
+
+    public EstadoFranjaRepository getEstadoFranjaRepository() {
+<span class="nc" id="L246">        return estadoFranjaRepository;</span>
+    }
+
+    public SimulacionRepository getSimulacionRepository() {
+<span class="nc" id="L250">        return simulacionRepository;</span>
+    }
+
+    public SesionActual getSesionActual() {
+<span class="nc" id="L254">        return sesionActual;</span>
+    }
+
+    public EventBus getEventBus() {
+<span class="nc" id="L258">        return eventBus;</span>
+    }
+
+    public AuthService getAuthService() {
+<span class="nc" id="L262">        return authService;</span>
+    }
+
+    public HorarioService getHorarioService() {
+<span class="nc" id="L266">        return horarioService;</span>
+    }
+
+    public LocalService getLocalService() {
+<span class="nc" id="L270">        return localService;</span>
+    }
+
+    public GeocercaService getGeocercaService() {
+<span class="nc" id="L274">        return geocercaService;</span>
+    }
+
+    public ConsensoService getConsensoService() {
+<span class="nc" id="L278">        return consensoService;</span>
+    }
+
+    public ReporteService getReporteService() {
+<span class="nc" id="L282">        return reporteService;</span>
+    }
+
+    public ReputacionService getReputacionService() {
+<span class="nc" id="L286">        return reputacionService;</span>
+    }
+
+    public VotoService getVotoService() {
+<span class="nc" id="L290">        return votoService;</span>
+    }
+
+    public Planificador getPlanificador() {
+<span class="nc" id="L294">        return planificador;</span>
+    }
+
+    public TramoPrecioService getTramoPrecioService() {
+<span class="nc" id="L298">        return tramoPrecioService;</span>
+    }
+
+    public PromotorService getPromotorService() {
+<span class="nc" id="L302">        return promotorService;</span>
+    }
+
+    public FavoritoService getFavoritoService() {
+<span class="nc" id="L306">        return favoritoService;</span>
+    }
+
+    public AlertaService getAlertaService() {
+<span class="nc" id="L310">        return alertaService;</span>
+    }
+
+    public AdminService getAdminService() {
+<span class="nc" id="L314">        return adminService;</span>
+    }
+
+    public SimuladorNoche getSimuladorNoche() {
+<span class="nc" id="L318">        return simuladorNoche;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Horario.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">Horario.java</span></div><h1>Horario.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+
+public class Horario {
+
+    private Long id;
+    private Long localId;
+    private DayOfWeek dia;
+    private LocalTime apertura;
+    private LocalTime cierre;
+
+<span class="nc" id="L14">    public Horario() {</span>
+<span class="nc" id="L15">    }</span>
+
+<span class="fc" id="L17">    public Horario(Long id, Long localId, DayOfWeek dia, LocalTime apertura, LocalTime cierre) {</span>
+<span class="fc" id="L18">        this.id = id;</span>
+<span class="fc" id="L19">        this.localId = localId;</span>
+<span class="fc" id="L20">        this.dia = dia;</span>
+<span class="fc" id="L21">        this.apertura = apertura;</span>
+<span class="fc" id="L22">        this.cierre = cierre;</span>
+<span class="fc" id="L23">    }</span>
+
+    public boolean cruzaMedianoche() {
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        return !cierre.isAfter(apertura);</span>
+    }
+
+    public boolean contiene(LocalTime hora) {
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        if (hora == null) {</span>
+<span class="fc" id="L31">            return false;</span>
+        }
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (!cruzaMedianoche()) {</span>
+<span class="pc bpc" id="L34" title="1 of 4 branches missed.">            return !hora.isBefore(apertura) &amp;&amp; hora.isBefore(cierre);</span>
+        }
+<span class="fc bfc" id="L36" title="All 4 branches covered.">        return !hora.isBefore(apertura) || hora.isBefore(cierre);</span>
+    }
+
+    public Long getId() {
+<span class="nc" id="L40">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L44">        this.id = id;</span>
+<span class="fc" id="L45">    }</span>
+
+    public Long getLocalId() {
+<span class="fc" id="L48">        return localId;</span>
+    }
+
+    public void setLocalId(Long localId) {
+<span class="nc" id="L52">        this.localId = localId;</span>
+<span class="nc" id="L53">    }</span>
+
+    public DayOfWeek getDia() {
+<span class="fc" id="L56">        return dia;</span>
+    }
+
+    public void setDia(DayOfWeek dia) {
+<span class="nc" id="L60">        this.dia = dia;</span>
+<span class="nc" id="L61">    }</span>
+
+    public LocalTime getApertura() {
+<span class="fc" id="L64">        return apertura;</span>
+    }
+
+    public void setApertura(LocalTime apertura) {
+<span class="nc" id="L68">        this.apertura = apertura;</span>
+<span class="nc" id="L69">    }</span>
+
+    public LocalTime getCierre() {
+<span class="fc" id="L72">        return cierre;</span>
+    }
+
+    public void setCierre(LocalTime cierre) {
+<span class="nc" id="L76">        this.cierre = cierre;</span>
+<span class="nc" id="L77">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

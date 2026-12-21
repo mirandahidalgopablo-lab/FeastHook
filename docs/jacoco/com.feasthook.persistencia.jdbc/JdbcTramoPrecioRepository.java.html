@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcTramoPrecioRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.persistencia.jdbc</a> &gt; <span class="el_source">JdbcTramoPrecioRepository.java</span></div><h1>JdbcTramoPrecioRepository.java</h1><pre class="source lang-java linenums">package com.feasthook.persistencia.jdbc;
+
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.modelo.TramoPrecio;
+import com.feasthook.persistencia.TramoPrecioRepository;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Time;
+import java.time.DayOfWeek;
+import java.util.List;
+
+public class JdbcTramoPrecioRepository implements TramoPrecioRepository {
+
+    private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
+
+<span class="fc" id="L21">    public JdbcTramoPrecioRepository(TransactionManager tm) {</span>
+<span class="fc" id="L22">        this.tm = tm;</span>
+<span class="fc" id="L23">        this.jdbcSupport = new JdbcSupport(tm);</span>
+<span class="fc" id="L24">    }</span>
+
+    @Override
+    public List&lt;TramoPrecio&gt; listarPorLocal(long localId) {
+<span class="nc" id="L28">        String sql = &quot;SELECT id, local_id, dia_semana, hora_inicio, hora_fin, precio_entrada, consumiciones_incluidas &quot;</span>
+                + &quot;FROM tramo_precio WHERE local_id = ? ORDER BY dia_semana, hora_inicio&quot;;
+<span class="nc" id="L30">        return consultar(sql, ps -&gt; ps.setLong(1, localId));</span>
+    }
+
+    @Override
+    public List&lt;TramoPrecio&gt; listarPorLocalYDia(long localId, DayOfWeek dia) {
+<span class="fc" id="L35">        String sql = &quot;SELECT id, local_id, dia_semana, hora_inicio, hora_fin, precio_entrada, consumiciones_incluidas &quot;</span>
+                + &quot;FROM tramo_precio WHERE local_id = ? AND dia_semana = ? ORDER BY hora_inicio&quot;;
+<span class="fc" id="L37">        return consultar(sql, ps -&gt; {</span>
+<span class="fc" id="L38">            ps.setLong(1, localId);</span>
+<span class="fc" id="L39">            ps.setInt(2, dia.getValue());</span>
+<span class="fc" id="L40">        });</span>
+    }
+
+    @Override
+    public TramoPrecio guardar(TramoPrecio tramo) {
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">        if (tramo.getId() == null) {</span>
+<span class="fc" id="L46">            String sql = &quot;INSERT INTO tramo_precio (local_id, dia_semana, hora_inicio, hora_fin, &quot;</span>
+                    + &quot;precio_entrada, consumiciones_incluidas) VALUES (?, ?, ?, ?, ?, ?)&quot;;
+<span class="fc" id="L48">            Connection con = null;</span>
+            try {
+<span class="fc" id="L50">                con = tm.conexionActual();</span>
+<span class="fc" id="L51">                try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {</span>
+<span class="fc" id="L52">                    ps.setLong(1, tramo.getLocalId());</span>
+<span class="fc" id="L53">                    ps.setInt(2, tramo.getDia().getValue());</span>
+<span class="fc" id="L54">                    ps.setTime(3, Time.valueOf(tramo.getInicio()));</span>
+<span class="fc" id="L55">                    ps.setTime(4, Time.valueOf(tramo.getFin()));</span>
+<span class="fc" id="L56">                    ps.setBigDecimal(5, tramo.getPrecioEntrada());</span>
+<span class="fc" id="L57">                    ps.setInt(6, tramo.getConsumicionesIncluidas());</span>
+<span class="fc" id="L58">                    ps.executeUpdate();</span>
+<span class="fc" id="L59">                    try (ResultSet claves = ps.getGeneratedKeys()) {</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                        if (claves.next()) {</span>
+<span class="fc" id="L61">                            tramo.setId(claves.getLong(1));</span>
+                        }
+                    }
+<span class="fc" id="L64">                    return tramo;</span>
+                }
+<span class="nc" id="L66">            } catch (SQLException e) {</span>
+<span class="nc" id="L67">                throw new PersistenciaException(&quot;Error al guardar el tramo de precio&quot;, e);</span>
+            } finally {
+<span class="fc" id="L69">                tm.liberarConexion(con);</span>
+            }
+        }
+
+<span class="nc" id="L73">        String sql = &quot;UPDATE tramo_precio SET dia_semana = ?, hora_inicio = ?, hora_fin = ?, &quot;</span>
+                + &quot;precio_entrada = ?, consumiciones_incluidas = ? WHERE id = ?&quot;;
+<span class="nc" id="L75">        Connection con = null;</span>
+        try {
+<span class="nc" id="L77">            con = tm.conexionActual();</span>
+<span class="nc" id="L78">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L79">                ps.setInt(1, tramo.getDia().getValue());</span>
+<span class="nc" id="L80">                ps.setTime(2, Time.valueOf(tramo.getInicio()));</span>
+<span class="nc" id="L81">                ps.setTime(3, Time.valueOf(tramo.getFin()));</span>
+<span class="nc" id="L82">                ps.setBigDecimal(4, tramo.getPrecioEntrada());</span>
+<span class="nc" id="L83">                ps.setInt(5, tramo.getConsumicionesIncluidas());</span>
+<span class="nc" id="L84">                ps.setLong(6, tramo.getId());</span>
+<span class="nc" id="L85">                ps.executeUpdate();</span>
+<span class="nc" id="L86">                return tramo;</span>
+            }
+<span class="nc" id="L88">        } catch (SQLException e) {</span>
+<span class="nc" id="L89">            throw new PersistenciaException(&quot;Error al actualizar el tramo de precio&quot;, e);</span>
+        } finally {
+<span class="nc" id="L91">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    @Override
+    public void eliminar(long tramoId) {
+<span class="nc" id="L97">        String sql = &quot;DELETE FROM tramo_precio WHERE id = ?&quot;;</span>
+<span class="nc" id="L98">        Connection con = null;</span>
+        try {
+<span class="nc" id="L100">            con = tm.conexionActual();</span>
+<span class="nc" id="L101">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L102">                ps.setLong(1, tramoId);</span>
+<span class="nc" id="L103">                ps.executeUpdate();</span>
+            }
+<span class="nc" id="L105">        } catch (SQLException e) {</span>
+<span class="nc" id="L106">            throw new PersistenciaException(&quot;Error al eliminar el tramo de precio &quot; + tramoId, e);</span>
+        } finally {
+<span class="nc" id="L108">            tm.liberarConexion(con);</span>
+        }
+<span class="nc" id="L110">    }</span>
+
+    private List&lt;TramoPrecio&gt; consultar(String sql, JdbcSupport.ParametrosSetter setter) {
+<span class="fc" id="L113">        return jdbcSupport.consultarLista(sql, setter, this::mapear, &quot;Error al consultar tramos de precio&quot;);</span>
+    }
+
+    private TramoPrecio mapear(ResultSet rs) throws SQLException {
+<span class="fc" id="L117">        return new TramoPrecio(</span>
+<span class="fc" id="L118">                rs.getLong(&quot;id&quot;),</span>
+<span class="fc" id="L119">                rs.getLong(&quot;local_id&quot;),</span>
+<span class="fc" id="L120">                DayOfWeek.of(rs.getInt(&quot;dia_semana&quot;)),</span>
+<span class="fc" id="L121">                rs.getTime(&quot;hora_inicio&quot;).toLocalTime(),</span>
+<span class="fc" id="L122">                rs.getTime(&quot;hora_fin&quot;).toLocalTime(),</span>
+<span class="fc" id="L123">                rs.getBigDecimal(&quot;precio_entrada&quot;),</span>
+<span class="fc" id="L124">                rs.getInt(&quot;consumiciones_incluidas&quot;)</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

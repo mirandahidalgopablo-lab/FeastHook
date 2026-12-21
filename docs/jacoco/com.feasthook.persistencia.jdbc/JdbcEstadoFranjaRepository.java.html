@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcEstadoFranjaRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.persistencia.jdbc</a> &gt; <span class="el_source">JdbcEstadoFranjaRepository.java</span></div><h1>JdbcEstadoFranjaRepository.java</h1><pre class="source lang-java linenums">package com.feasthook.persistencia.jdbc;
+
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.modelo.EstadoFranja;
+import com.feasthook.persistencia.EstadoFranjaRepository;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+
+public class JdbcEstadoFranjaRepository implements EstadoFranjaRepository {
+
+    private final TransactionManager tm;
+
+<span class="nc" id="L23">    public JdbcEstadoFranjaRepository(TransactionManager tm) {</span>
+<span class="nc" id="L24">        this.tm = tm;</span>
+<span class="nc" id="L25">    }</span>
+
+    @Override
+    public EstadoFranja guardarOActualizar(EstadoFranja f) {
+<span class="nc" id="L29">        String sql = &quot;INSERT INTO estado_franja (local_id, franja_inicio, nivel_aforo, cola_min, &quot;</span>
+                + &quot;precio_entrada, precio_copa, fiabilidad, peso_total, n_reportes, simulacion_id) &quot;
+                + &quot;VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) &quot;
+                + &quot;ON DUPLICATE KEY UPDATE nivel_aforo = VALUES(nivel_aforo), cola_min = VALUES(cola_min), &quot;
+                + &quot;precio_entrada = VALUES(precio_entrada), precio_copa = VALUES(precio_copa), &quot;
+                + &quot;fiabilidad = VALUES(fiabilidad), peso_total = VALUES(peso_total), n_reportes = VALUES(n_reportes)&quot;;
+<span class="nc" id="L35">        Connection con = null;</span>
+        try {
+<span class="nc" id="L37">            con = tm.conexionActual();</span>
+<span class="nc" id="L38">            try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {</span>
+<span class="nc" id="L39">                ps.setLong(1, f.getLocalId());</span>
+<span class="nc" id="L40">                ps.setTimestamp(2, Timestamp.valueOf(LocalDateTime.ofInstant(f.getFranjaInicio(), ZoneOffset.UTC)));</span>
+<span class="nc bnc" id="L41" title="All 2 branches missed.">                if (f.getNivelAforo() == null) {</span>
+<span class="nc" id="L42">                    ps.setNull(3, Types.TINYINT);</span>
+                } else {
+<span class="nc" id="L44">                    ps.setInt(3, f.getNivelAforo());</span>
+                }
+<span class="nc bnc" id="L46" title="All 2 branches missed.">                if (f.getColaMin() == null) {</span>
+<span class="nc" id="L47">                    ps.setNull(4, Types.INTEGER);</span>
+                } else {
+<span class="nc" id="L49">                    ps.setInt(4, f.getColaMin());</span>
+                }
+<span class="nc bnc" id="L51" title="All 2 branches missed.">                if (f.getPrecioEntrada() == null) {</span>
+<span class="nc" id="L52">                    ps.setNull(5, Types.DECIMAL);</span>
+                } else {
+<span class="nc" id="L54">                    ps.setBigDecimal(5, f.getPrecioEntrada());</span>
+                }
+<span class="nc bnc" id="L56" title="All 2 branches missed.">                if (f.getPrecioCopa() == null) {</span>
+<span class="nc" id="L57">                    ps.setNull(6, Types.DECIMAL);</span>
+                } else {
+<span class="nc" id="L59">                    ps.setBigDecimal(6, f.getPrecioCopa());</span>
+                }
+<span class="nc" id="L61">                ps.setDouble(7, f.getFiabilidad());</span>
+<span class="nc" id="L62">                ps.setDouble(8, f.getPesoTotal());</span>
+<span class="nc" id="L63">                ps.setInt(9, f.getnReportes());</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">                if (f.getSimulacionId() == null) {</span>
+<span class="nc" id="L65">                    ps.setNull(10, Types.BIGINT);</span>
+                } else {
+<span class="nc" id="L67">                    ps.setLong(10, f.getSimulacionId());</span>
+                }
+<span class="nc" id="L69">                ps.executeUpdate();</span>
+<span class="nc" id="L70">                try (ResultSet claves = ps.getGeneratedKeys()) {</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">                    if (claves.next()) {</span>
+<span class="nc" id="L72">                        f.setId(claves.getLong(1));</span>
+                    }
+                }
+<span class="nc" id="L75">                return f;</span>
+            }
+<span class="nc" id="L77">        } catch (SQLException e) {</span>
+<span class="nc" id="L78">            throw new PersistenciaException(&quot;Error al guardar estado de franja&quot;, e);</span>
+        } finally {
+<span class="nc" id="L80">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    @Override
+    public List&lt;EstadoFranja&gt; listarPorLocal(long localId, Long simulacionId) {
+<span class="nc bnc" id="L86" title="All 2 branches missed.">        String sql = simulacionId == null</span>
+<span class="nc" id="L87">                ? &quot;SELECT id, local_id, franja_inicio, nivel_aforo, cola_min, precio_entrada, precio_copa, &quot;</span>
+                        + &quot;fiabilidad, peso_total, n_reportes, simulacion_id &quot;
+                        + &quot;FROM estado_franja WHERE local_id = ? AND simulacion_id IS NULL ORDER BY franja_inicio&quot;
+<span class="nc" id="L90">                : &quot;SELECT id, local_id, franja_inicio, nivel_aforo, cola_min, precio_entrada, precio_copa, &quot;</span>
+                        + &quot;fiabilidad, peso_total, n_reportes, simulacion_id &quot;
+                        + &quot;FROM estado_franja WHERE local_id = ? AND simulacion_id = ? ORDER BY franja_inicio&quot;;
+
+<span class="nc" id="L94">        List&lt;EstadoFranja&gt; resultado = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L95">        Connection con = null;</span>
+        try {
+<span class="nc" id="L97">            con = tm.conexionActual();</span>
+<span class="nc" id="L98">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L99">                ps.setLong(1, localId);</span>
+<span class="nc bnc" id="L100" title="All 2 branches missed.">                if (simulacionId != null) {</span>
+<span class="nc" id="L101">                    ps.setLong(2, simulacionId);</span>
+                }
+<span class="nc" id="L103">                try (ResultSet rs = ps.executeQuery()) {</span>
+<span class="nc bnc" id="L104" title="All 2 branches missed.">                    while (rs.next()) {</span>
+<span class="nc" id="L105">                        resultado.add(mapear(rs));</span>
+                    }
+                }
+            }
+<span class="nc" id="L109">            return resultado;</span>
+<span class="nc" id="L110">        } catch (SQLException e) {</span>
+<span class="nc" id="L111">            throw new PersistenciaException(&quot;Error al listar estados de franja&quot;, e);</span>
+        } finally {
+<span class="nc" id="L113">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    @Override
+    public List&lt;EstadoFranja&gt; listarPorSimulacion(long simulacionId) {
+<span class="nc" id="L119">        String sql = &quot;SELECT id, local_id, franja_inicio, nivel_aforo, cola_min, precio_entrada, precio_copa, &quot;</span>
+                + &quot;fiabilidad, peso_total, n_reportes, simulacion_id &quot;
+                + &quot;FROM estado_franja WHERE simulacion_id = ? ORDER BY franja_inicio, local_id&quot;;
+<span class="nc" id="L122">        List&lt;EstadoFranja&gt; resultado = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L123">        Connection con = null;</span>
+        try {
+<span class="nc" id="L125">            con = tm.conexionActual();</span>
+<span class="nc" id="L126">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L127">                ps.setLong(1, simulacionId);</span>
+<span class="nc" id="L128">                try (ResultSet rs = ps.executeQuery()) {</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">                    while (rs.next()) {</span>
+<span class="nc" id="L130">                        resultado.add(mapear(rs));</span>
+                    }
+                }
+            }
+<span class="nc" id="L134">            return resultado;</span>
+<span class="nc" id="L135">        } catch (SQLException e) {</span>
+<span class="nc" id="L136">            throw new PersistenciaException(&quot;Error al listar franjas de simulación&quot;, e);</span>
+        } finally {
+<span class="nc" id="L138">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    private EstadoFranja mapear(ResultSet rs) throws SQLException {
+<span class="nc" id="L143">        int aforoRaw = rs.getInt(&quot;nivel_aforo&quot;);</span>
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        Integer nivelAforo = rs.wasNull() ? null : aforoRaw;</span>
+<span class="nc" id="L145">        int colaRaw = rs.getInt(&quot;cola_min&quot;);</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">        Integer colaMin = rs.wasNull() ? null : colaRaw;</span>
+<span class="nc" id="L147">        long simRaw = rs.getLong(&quot;simulacion_id&quot;);</span>
+<span class="nc bnc" id="L148" title="All 2 branches missed.">        Long simId = rs.wasNull() ? null : simRaw;</span>
+
+<span class="nc" id="L150">        return new EstadoFranja(</span>
+<span class="nc" id="L151">                rs.getLong(&quot;id&quot;),</span>
+<span class="nc" id="L152">                rs.getLong(&quot;local_id&quot;),</span>
+<span class="nc" id="L153">                rs.getTimestamp(&quot;franja_inicio&quot;).toLocalDateTime().toInstant(ZoneOffset.UTC),</span>
+                nivelAforo,
+                colaMin,
+<span class="nc" id="L156">                rs.getBigDecimal(&quot;precio_entrada&quot;),</span>
+<span class="nc" id="L157">                rs.getBigDecimal(&quot;precio_copa&quot;),</span>
+<span class="nc" id="L158">                rs.getDouble(&quot;fiabilidad&quot;),</span>
+<span class="nc" id="L159">                rs.getDouble(&quot;peso_total&quot;),</span>
+<span class="nc" id="L160">                rs.getInt(&quot;n_reportes&quot;),</span>
+                simId
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

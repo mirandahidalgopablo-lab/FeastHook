@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeocercaService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">GeocercaService.java</span></div><h1>GeocercaService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.DesplazamientoImposibleException;
+import com.feasthook.excepcion.FueraDeGeocercaException;
+import com.feasthook.excepcion.PrecisionInsuficienteException;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.Local;
+
+import java.time.Duration;
+import java.time.Instant;
+
+/**
+ * Validaciones espaciales y de velocidad de desplazamiento (RN-01.1, RN-01.2, RN-01.5).
+ */
+public class GeocercaService {
+
+    private final double radioGeocerca;
+    private final double precisionMax;
+    private final double velMaxKmh;
+
+<span class="fc" id="L23">    public GeocercaService(Configuracion config) {</span>
+<span class="fc" id="L24">        this.radioGeocerca = config.decimal(&quot;geocerca.radio&quot;);</span>
+<span class="fc" id="L25">        this.precisionMax = config.decimal(&quot;geocerca.precisionMax&quot;);</span>
+<span class="fc" id="L26">        this.velMaxKmh = config.decimal(&quot;reporte.velMaxKmh&quot;);</span>
+<span class="fc" id="L27">    }</span>
+
+    /**
+     * Comprueba precisión y distancia de Haversine hasta el local.
+     * Devuelve la distancia calculada en metros para guardarla sin persistir la coordenada (RNF-02).
+     */
+    public double validarPresencia(Coordenada posicion, double precisionMetros, Local local) {
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (posicion == null) {</span>
+<span class="fc" id="L35">            throw new DatoInvalidoException(&quot;Debes fijar tu ubicación en el mapa antes de continuar&quot;);</span>
+        }
+        // RN-01.2: precisión declarada &lt;= precisionMax
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        if (precisionMetros &lt; 0 || precisionMetros &gt; precisionMax) {</span>
+<span class="fc" id="L39">            throw new PrecisionInsuficienteException(precisionMetros, precisionMax);</span>
+        }
+        // RN-01.1: distancia de Haversine &lt;= radioGeocerca
+<span class="fc" id="L42">        double distancia = posicion.distanciaMetros(local.getUbicacion());</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (distancia &gt; radioGeocerca) {</span>
+<span class="fc" id="L44">            throw new FueraDeGeocercaException(distancia, radioGeocerca);</span>
+        }
+<span class="fc" id="L46">        return distancia;</span>
+    }
+
+    /**
+     * RN-01.5: si el último reporte fue en otro local L' en t', distancia(L, L') / (t - t') &lt;= velMax.
+     */
+    public void validarDesplazamiento(Local localActual, Local localAnterior, Instant instanteAnterior, Instant ahora) {
+<span class="fc bfc" id="L53" title="All 4 branches covered.">        if (localAnterior == null || localAnterior.getId().equals(localActual.getId())) {</span>
+<span class="fc" id="L54">            return;</span>
+        }
+<span class="fc" id="L56">        double distanciaKm = localAnterior.getUbicacion().distanciaMetros(localActual.getUbicacion()) / 1000.0;</span>
+<span class="fc" id="L57">        long segundos = Duration.between(instanteAnterior, ahora).toSeconds();</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        if (segundos &lt;= 0) {</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">            if (distanciaKm &gt; 0) {</span>
+<span class="fc" id="L60">                throw new DesplazamientoImposibleException(</span>
+<span class="fc" id="L61">                        &quot;Desplazamiento imposible desde &quot; + localAnterior.getNombre() + &quot; en el mismo instante&quot;);</span>
+            }
+<span class="nc" id="L63">            return;</span>
+        }
+<span class="fc" id="L65">        double velocidadKmh = distanciaKm / (segundos / 3600.0);</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        if (velocidadKmh &gt; velMaxKmh) {</span>
+<span class="fc" id="L67">            throw new DesplazamientoImposibleException(String.format(</span>
+                    &quot;Desplazamiento imposible desde %s (%.0f km/h; máximo permitido %.0f km/h)&quot;,
+<span class="fc" id="L69">                    localAnterior.getNombre(), velocidadKmh, velMaxKmh));</span>
+        }
+<span class="fc" id="L71">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

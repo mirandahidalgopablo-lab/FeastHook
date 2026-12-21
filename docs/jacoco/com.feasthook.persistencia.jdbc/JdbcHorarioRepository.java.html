@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcHorarioRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.persistencia.jdbc</a> &gt; <span class="el_source">JdbcHorarioRepository.java</span></div><h1>JdbcHorarioRepository.java</h1><pre class="source lang-java linenums">package com.feasthook.persistencia.jdbc;
+
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.modelo.Horario;
+import com.feasthook.persistencia.HorarioRepository;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Time;
+import java.time.DayOfWeek;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public class JdbcHorarioRepository implements HorarioRepository {
+
+    private final TransactionManager tm;
+    private final JdbcSupport jdbcSupport;
+
+<span class="fc" id="L23">    public JdbcHorarioRepository(TransactionManager tm) {</span>
+<span class="fc" id="L24">        this.tm = tm;</span>
+<span class="fc" id="L25">        this.jdbcSupport = new JdbcSupport(tm);</span>
+<span class="fc" id="L26">    }</span>
+
+    @Override
+    public List&lt;Horario&gt; listarTodos() {
+<span class="nc" id="L30">        String sql = &quot;SELECT id, local_id, dia_semana, hora_apertura, hora_cierre &quot;</span>
+                + &quot;FROM horario ORDER BY local_id, dia_semana&quot;;
+<span class="nc" id="L32">        return jdbcSupport.consultarLista(sql, ps -&gt; {}, this::mapear, &quot;Error al listar horarios&quot;);</span>
+    }
+
+    @Override
+    public List&lt;Horario&gt; listarPorLocal(long localId) {
+<span class="nc" id="L37">        String sql = &quot;SELECT id, local_id, dia_semana, hora_apertura, hora_cierre &quot;</span>
+                + &quot;FROM horario WHERE local_id = ? ORDER BY dia_semana&quot;;
+<span class="nc" id="L39">        List&lt;Horario&gt; resultado = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L40">        Connection con = null;</span>
+        try {
+<span class="nc" id="L42">            con = tm.conexionActual();</span>
+<span class="nc" id="L43">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L44">                ps.setLong(1, localId);</span>
+<span class="nc" id="L45">                try (ResultSet rs = ps.executeQuery()) {</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">                    while (rs.next()) {</span>
+<span class="nc" id="L47">                        resultado.add(mapear(rs));</span>
+                    }
+                }
+            }
+<span class="nc" id="L51">            return resultado;</span>
+<span class="nc" id="L52">        } catch (SQLException e) {</span>
+<span class="nc" id="L53">            throw new PersistenciaException(&quot;Error al listar horarios del local &quot; + localId, e);</span>
+        } finally {
+<span class="nc" id="L55">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    @Override
+    public Optional&lt;Horario&gt; buscarPorLocalYDia(long localId, DayOfWeek dia) {
+<span class="fc" id="L61">        String sql = &quot;SELECT id, local_id, dia_semana, hora_apertura, hora_cierre &quot;</span>
+                + &quot;FROM horario WHERE local_id = ? AND dia_semana = ?&quot;;
+<span class="fc" id="L63">        Connection con = null;</span>
+        try {
+<span class="fc" id="L65">            con = tm.conexionActual();</span>
+<span class="fc" id="L66">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="fc" id="L67">                ps.setLong(1, localId);</span>
+<span class="fc" id="L68">                ps.setInt(2, dia.getValue());</span>
+<span class="fc" id="L69">                try (ResultSet rs = ps.executeQuery()) {</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                    if (rs.next()) {</span>
+<span class="fc" id="L71">                        return Optional.of(mapear(rs));</span>
+                    }
+<span class="fc" id="L73">                    return Optional.empty();</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                }</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">            }</span>
+<span class="nc" id="L76">        } catch (SQLException e) {</span>
+<span class="nc" id="L77">            throw new PersistenciaException(&quot;Error al buscar horario del local &quot; + localId, e);</span>
+        } finally {
+<span class="fc" id="L79">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    @Override
+    public Horario guardarOActualizar(Horario horario) {
+<span class="fc" id="L85">        Optional&lt;Horario&gt; existente = buscarPorLocalYDia(horario.getLocalId(), horario.getDia());</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        if (existente.isPresent()) {</span>
+<span class="nc" id="L87">            String sql = &quot;UPDATE horario SET hora_apertura = ?, hora_cierre = ? WHERE id = ?&quot;;</span>
+<span class="nc" id="L88">            Connection con = null;</span>
+            try {
+<span class="nc" id="L90">                con = tm.conexionActual();</span>
+<span class="nc" id="L91">                try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L92">                    ps.setTime(1, Time.valueOf(horario.getApertura()));</span>
+<span class="nc" id="L93">                    ps.setTime(2, Time.valueOf(horario.getCierre()));</span>
+<span class="nc" id="L94">                    ps.setLong(3, existente.get().getId());</span>
+<span class="nc" id="L95">                    ps.executeUpdate();</span>
+<span class="nc" id="L96">                    horario.setId(existente.get().getId());</span>
+<span class="nc" id="L97">                    return horario;</span>
+                }
+<span class="nc" id="L99">            } catch (SQLException e) {</span>
+<span class="nc" id="L100">                throw new PersistenciaException(&quot;Error al actualizar horario&quot;, e);</span>
+            } finally {
+<span class="nc" id="L102">                tm.liberarConexion(con);</span>
+            }
+        }
+
+<span class="fc" id="L106">        String sql = &quot;INSERT INTO horario (local_id, dia_semana, hora_apertura, hora_cierre) VALUES (?, ?, ?, ?)&quot;;</span>
+<span class="fc" id="L107">        Connection con = null;</span>
+        try {
+<span class="fc" id="L109">            con = tm.conexionActual();</span>
+<span class="fc" id="L110">            try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {</span>
+<span class="fc" id="L111">                ps.setLong(1, horario.getLocalId());</span>
+<span class="fc" id="L112">                ps.setInt(2, horario.getDia().getValue());</span>
+<span class="fc" id="L113">                ps.setTime(3, Time.valueOf(horario.getApertura()));</span>
+<span class="fc" id="L114">                ps.setTime(4, Time.valueOf(horario.getCierre()));</span>
+<span class="fc" id="L115">                ps.executeUpdate();</span>
+<span class="fc" id="L116">                try (ResultSet claves = ps.getGeneratedKeys()) {</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">                    if (claves.next()) {</span>
+<span class="fc" id="L118">                        horario.setId(claves.getLong(1));</span>
+                    }
+                }
+<span class="fc" id="L121">                return horario;</span>
+            }
+<span class="nc" id="L123">        } catch (SQLException e) {</span>
+<span class="nc" id="L124">            throw new PersistenciaException(&quot;Error al guardar horario&quot;, e);</span>
+        } finally {
+<span class="fc" id="L126">            tm.liberarConexion(con);</span>
+        }
+    }
+
+    @Override
+    public void eliminarPorLocalYDia(long localId, DayOfWeek dia) {
+<span class="nc" id="L132">        String sql = &quot;DELETE FROM horario WHERE local_id = ? AND dia_semana = ?&quot;;</span>
+<span class="nc" id="L133">        Connection con = null;</span>
+        try {
+<span class="nc" id="L135">            con = tm.conexionActual();</span>
+<span class="nc" id="L136">            try (PreparedStatement ps = con.prepareStatement(sql)) {</span>
+<span class="nc" id="L137">                ps.setLong(1, localId);</span>
+<span class="nc" id="L138">                ps.setInt(2, dia.getValue());</span>
+<span class="nc" id="L139">                ps.executeUpdate();</span>
+            }
+<span class="nc" id="L141">        } catch (SQLException e) {</span>
+<span class="nc" id="L142">            throw new PersistenciaException(&quot;Error al eliminar horario&quot;, e);</span>
+        } finally {
+<span class="nc" id="L144">            tm.liberarConexion(con);</span>
+        }
+<span class="nc" id="L146">    }</span>
+
+    private Horario mapear(ResultSet rs) throws SQLException {
+<span class="fc" id="L149">        return new Horario(</span>
+<span class="fc" id="L150">                rs.getLong(&quot;id&quot;),</span>
+<span class="fc" id="L151">                rs.getLong(&quot;local_id&quot;),</span>
+<span class="fc" id="L152">                DayOfWeek.of(rs.getInt(&quot;dia_semana&quot;)),</span>
+<span class="fc" id="L153">                rs.getTime(&quot;hora_apertura&quot;).toLocalTime(),</span>
+<span class="fc" id="L154">                rs.getTime(&quot;hora_cierre&quot;).toLocalTime()</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

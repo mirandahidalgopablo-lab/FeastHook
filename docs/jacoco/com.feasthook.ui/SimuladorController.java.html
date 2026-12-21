@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SimuladorController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">SimuladorController.java</span></div><h1>SimuladorController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Simulacion;
+import com.feasthook.servicio.InformeEvaluacion;
+import com.feasthook.servicio.ParametrosSimulacion;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.SelectionMode;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.stage.Stage;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Controlador de la pantalla P-10: simulador de noche reproducible con informe (CU-12, RF-24, RF-25).
+ */
+<span class="nc" id="L39">public class SimuladorController implements Navegador.ControladorVista {</span>
+
+<span class="nc" id="L41">    private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern(&quot;HH:mm&quot;);</span>
+
+    @FXML private ListView&lt;Local&gt; listaLocales;
+    @FXML private DatePicker selectorFecha;
+    @FXML private Spinner&lt;Integer&gt; spinnerDuracion;
+    @FXML private Spinner&lt;Integer&gt; spinnerUsuarios;
+    @FXML private Spinner&lt;Integer&gt; spinnerTrolls;
+    @FXML private Spinner&lt;Integer&gt; spinnerGrupos;
+    @FXML private Spinner&lt;Integer&gt; spinnerTamGrupo;
+    @FXML private ComboBox&lt;Local&gt; comboObjetivo;
+    @FXML private TextField campoSemilla;
+    @FXML private ComboBox&lt;OpcionVelocidad&gt; comboVelocidad;
+
+    @FXML private Button btnIniciar;
+    @FXML private Button btnPausar;
+    @FXML private Button btnDetener;
+    @FXML private ProgressBar barraProgreso;
+    @FXML private Label lblProgreso;
+    @FXML private Label lblError;
+    @FXML private TextArea areaInforme;
+    @FXML private ListView&lt;Simulacion&gt; listaHistorial;
+
+    private AppContext contexto;
+    private Navegador navegador;
+<span class="nc" id="L65">    private final Map&lt;Long, String&gt; nombresLocal = new HashMap&lt;&gt;();</span>
+
+    @Override
+    public void inicializar(AppContext contexto, Navegador navegador) {
+<span class="nc" id="L69">        this.contexto = contexto;</span>
+<span class="nc" id="L70">        this.navegador = navegador;</span>
+
+<span class="nc" id="L72">        configurarFormulario();</span>
+<span class="nc" id="L73">        cargarHistorial();</span>
+<span class="nc" id="L74">    }</span>
+
+    private void configurarFormulario() {
+<span class="nc" id="L77">        List&lt;Local&gt; activos = contexto.getLocalService().listarActivos();</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">        for (Local l : activos) {</span>
+<span class="nc" id="L79">            nombresLocal.put(l.getId(), l.getNombre());</span>
+<span class="nc" id="L80">        }</span>
+
+<span class="nc" id="L82">        listaLocales.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);</span>
+<span class="nc" id="L83">        listaLocales.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local l, boolean empty) {
+<span class="nc" id="L86">                super.updateItem(l, empty);</span>
+<span class="nc bnc" id="L87" title="All 4 branches missed.">                setText(empty || l == null ? null : l.getNombre() + &quot; (&quot; + l.getTipo().getEtiqueta() + &quot;)&quot;);</span>
+<span class="nc" id="L88">            }</span>
+        });
+<span class="nc" id="L90">        listaLocales.getItems().setAll(activos);</span>
+<span class="nc" id="L91">        listaLocales.getSelectionModel().selectAll();</span>
+
+<span class="nc" id="L93">        comboObjetivo.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local l, boolean empty) {
+<span class="nc" id="L96">                super.updateItem(l, empty);</span>
+<span class="nc bnc" id="L97" title="All 4 branches missed.">                setText(empty || l == null ? null : l.getNombre());</span>
+<span class="nc" id="L98">            }</span>
+        });
+<span class="nc" id="L100">        comboObjetivo.setButtonCell(new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local l, boolean empty) {
+<span class="nc" id="L103">                super.updateItem(l, empty);</span>
+<span class="nc bnc" id="L104" title="All 4 branches missed.">                setText(empty || l == null ? null : l.getNombre());</span>
+<span class="nc" id="L105">            }</span>
+        });
+<span class="nc" id="L107">        comboObjetivo.getItems().setAll(activos);</span>
+<span class="nc bnc" id="L108" title="All 2 branches missed.">        if (!activos.isEmpty()) {</span>
+<span class="nc" id="L109">            comboObjetivo.getSelectionModel().selectFirst();</span>
+        }
+
+        // Por defecto el viernes más reciente para que todos los locales tengan horario abierto
+<span class="nc" id="L113">        LocalDate viernes = LocalDate.now(contexto.getReloj())</span>
+<span class="nc" id="L114">                .with(TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY));</span>
+<span class="nc" id="L115">        selectorFecha.setValue(viernes);</span>
+
+<span class="nc" id="L117">        spinnerDuracion.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(15, 480, 180, 15));</span>
+<span class="nc" id="L118">        spinnerUsuarios.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(3, 500, 40, 5));</span>
+<span class="nc" id="L119">        spinnerTrolls.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 20, 5));</span>
+<span class="nc" id="L120">        spinnerGrupos.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 10, 1, 1));</span>
+<span class="nc" id="L121">        spinnerTamGrupo.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 20, 4, 1));</span>
+
+<span class="nc" id="L123">        comboVelocidad.getItems().addAll(</span>
+                new OpcionVelocidad(&quot;×1 (tiempo real)&quot;, 1),
+                new OpcionVelocidad(&quot;×10&quot;, 10),
+                new OpcionVelocidad(&quot;×60 (1 min = 1 s)&quot;, 60),
+                new OpcionVelocidad(&quot;×600 (rápida)&quot;, 600),
+                new OpcionVelocidad(&quot;×3000 (demo exprés)&quot;, 3000)
+        );
+<span class="nc" id="L130">        comboVelocidad.getSelectionModel().select(3);</span>
+
+<span class="nc" id="L132">        listaHistorial.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Simulacion s, boolean empty) {
+<span class="nc" id="L135">                super.updateItem(s, empty);</span>
+<span class="nc bnc" id="L136" title="All 4 branches missed.">                if (empty || s == null) {</span>
+<span class="nc" id="L137">                    setText(null);</span>
+                } else {
+<span class="nc bnc" id="L139" title="All 2 branches missed.">                    String err = s.getErrorMedioAforo() != null ? s.getErrorMedioAforo().toString() : &quot;-&quot;;</span>
+<span class="nc bnc" id="L140" title="All 2 branches missed.">                    String pct = s.getPctFranjasCorrectas() != null ? s.getPctFranjasCorrectas() + &quot; %&quot; : &quot;-&quot;;</span>
+<span class="nc" id="L141">                    setText(String.format(&quot;#%d · Semilla %d · %s · Error medio: %s · Franjas correctas: %s&quot;,</span>
+<span class="nc" id="L142">                            s.getId(), s.getSemilla(), s.getEstado(), err, pct));</span>
+                }
+<span class="nc" id="L144">            }</span>
+        });
+<span class="nc" id="L146">    }</span>
+
+    @FXML
+    private void alIniciar() {
+<span class="nc" id="L150">        limpiarError();</span>
+        try {
+<span class="nc" id="L152">            ParametrosSimulacion params = construirParametros();</span>
+<span class="nc" id="L153">            params.validar();</span>
+
+<span class="nc" id="L155">            btnIniciar.setDisable(true);</span>
+<span class="nc" id="L156">            btnPausar.setDisable(false);</span>
+<span class="nc" id="L157">            btnPausar.setText(&quot;Pausar&quot;);</span>
+<span class="nc" id="L158">            btnDetener.setDisable(false);</span>
+<span class="nc" id="L159">            barraProgreso.setProgress(0);</span>
+<span class="nc" id="L160">            areaInforme.clear();</span>
+
+<span class="nc" id="L162">            Task&lt;InformeEvaluacion&gt; tarea = new Task&lt;&gt;() {</span>
+                @Override
+                protected InformeEvaluacion call() {
+<span class="nc" id="L165">                    return contexto.getSimuladorNoche().ejecutar(</span>
+                            params,
+<span class="nc" id="L167">                            contexto.getSesionActual().getUsuario(),</span>
+<span class="nc" id="L168">                            progreso -&gt; Platform.runLater(() -&gt; {</span>
+<span class="nc" id="L169">                                double frac = (double) progreso.minutoActual() / progreso.duracionTotal();</span>
+<span class="nc" id="L170">                                barraProgreso.setProgress(frac);</span>
+<span class="nc" id="L171">                                lblProgreso.setText(String.format(</span>
+                                        &quot;Minuto %d / %d · Hora simulada: %s · Reportes emitidos: %d&quot;,
+<span class="nc" id="L173">                                        progreso.minutoActual(),</span>
+<span class="nc" id="L174">                                        progreso.duracionTotal(),</span>
+<span class="nc" id="L175">                                        progreso.horaSimulada().format(HORA_FMT),</span>
+<span class="nc" id="L176">                                        progreso.reportesEmitidos()));</span>
+<span class="nc" id="L177">                            }));</span>
+                }
+            };
+
+<span class="nc" id="L181">            tarea.setOnSucceeded(ev -&gt; {</span>
+<span class="nc" id="L182">                restaurarBotones();</span>
+<span class="nc" id="L183">                mostrarInforme(tarea.getValue());</span>
+<span class="nc" id="L184">                cargarHistorial();</span>
+<span class="nc" id="L185">            });</span>
+
+<span class="nc" id="L187">            tarea.setOnFailed(ev -&gt; {</span>
+<span class="nc" id="L188">                restaurarBotones();</span>
+<span class="nc" id="L189">                Throwable ex = tarea.getException();</span>
+<span class="nc bnc" id="L190" title="All 2 branches missed.">                mostrarError(ex != null ? ex.getMessage() : &quot;Error durante la simulación&quot;);</span>
+<span class="nc" id="L191">                cargarHistorial();</span>
+<span class="nc" id="L192">            });</span>
+
+<span class="nc" id="L194">            Thread hilo = new Thread(tarea, &quot;feasthook-simulador&quot;);</span>
+<span class="nc" id="L195">            hilo.setDaemon(true);</span>
+<span class="nc" id="L196">            hilo.start();</span>
+<span class="nc" id="L197">        } catch (ReglaNegocioException | IllegalArgumentException e) {</span>
+<span class="nc" id="L198">            mostrarError(e.getMessage());</span>
+<span class="nc" id="L199">        }</span>
+<span class="nc" id="L200">    }</span>
+
+    @FXML
+    private void alPausar() {
+<span class="nc bnc" id="L204" title="All 2 branches missed.">        if (contexto.getSimuladorNoche().isPausado()) {</span>
+<span class="nc" id="L205">            contexto.getSimuladorNoche().reanudar();</span>
+<span class="nc" id="L206">            btnPausar.setText(&quot;Pausar&quot;);</span>
+        } else {
+<span class="nc" id="L208">            contexto.getSimuladorNoche().pausar();</span>
+<span class="nc" id="L209">            btnPausar.setText(&quot;Reanudar&quot;);</span>
+        }
+<span class="nc" id="L211">    }</span>
+
+    @FXML
+    private void alDetener() {
+<span class="nc" id="L215">        contexto.getSimuladorNoche().detener();</span>
+<span class="nc" id="L216">        btnDetener.setDisable(true);</span>
+<span class="nc" id="L217">        btnPausar.setDisable(true);</span>
+<span class="nc" id="L218">    }</span>
+
+    @FXML
+    private void alAbrirMapaEnDirecto() {
+<span class="nc" id="L222">        Stage ventanaMapa = new Stage();</span>
+<span class="nc" id="L223">        ventanaMapa.setTitle(&quot;FeastHook · Mapa en directo&quot;);</span>
+<span class="nc" id="L224">        Navegador navMapa = new Navegador(ventanaMapa, contexto);</span>
+<span class="nc" id="L225">        navMapa.irAMapa();</span>
+<span class="nc" id="L226">        ventanaMapa.show();</span>
+<span class="nc" id="L227">    }</span>
+
+    @FXML
+    private void alVolverPanel() {
+<span class="nc" id="L231">        navegador.irSegunRol(contexto.getSesionActual().getUsuario());</span>
+<span class="nc" id="L232">    }</span>
+
+    private ParametrosSimulacion construirParametros() {
+<span class="nc" id="L235">        List&lt;Long&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L236" title="All 2 branches missed.">        for (Local l : listaLocales.getSelectionModel().getSelectedItems()) {</span>
+<span class="nc" id="L237">            ids.add(l.getId());</span>
+<span class="nc" id="L238">        }</span>
+        long semilla;
+        try {
+<span class="nc" id="L241">            semilla = Long.parseLong(campoSemilla.getText().trim());</span>
+<span class="nc" id="L242">        } catch (Exception e) {</span>
+<span class="nc" id="L243">            throw new DatoInvalidoException(&quot;La semilla debe ser un número entero&quot;);</span>
+<span class="nc" id="L244">        }</span>
+<span class="nc" id="L245">        Local objetivo = comboObjetivo.getValue();</span>
+<span class="nc" id="L246">        OpcionVelocidad vel = comboVelocidad.getValue();</span>
+<span class="nc" id="L247">        return new ParametrosSimulacion(</span>
+                ids,
+<span class="nc" id="L249">                selectorFecha.getValue(),</span>
+<span class="nc" id="L250">                spinnerDuracion.getValue(),</span>
+<span class="nc" id="L251">                spinnerUsuarios.getValue(),</span>
+<span class="nc" id="L252">                spinnerTrolls.getValue(),</span>
+<span class="nc" id="L253">                spinnerGrupos.getValue(),</span>
+<span class="nc" id="L254">                spinnerTamGrupo.getValue(),</span>
+<span class="nc bnc" id="L255" title="All 2 branches missed.">                objetivo != null ? objetivo.getId() : null,</span>
+                semilla,
+<span class="nc bnc" id="L257" title="All 2 branches missed.">                vel != null ? vel.multiplicador() : 600</span>
+        );
+    }
+
+    private void mostrarInforme(InformeEvaluacion inf) {
+<span class="nc" id="L262">        StringBuilder sb = new StringBuilder();</span>
+<span class="nc" id="L263">        sb.append(String.format(&quot;Simulación #%d (semilla %d) · Estado: %s%n&quot;,</span>
+<span class="nc" id="L264">                inf.simulacionId(), inf.semilla(), inf.estadoFinal()));</span>
+<span class="nc" id="L265">        sb.append(String.format(&quot;Franjas evaluadas con datos: %d / %d%n&quot;,</span>
+<span class="nc" id="L266">                inf.franjasConDatos(), inf.totalFranjas()));</span>
+<span class="nc" id="L267">        sb.append(String.format(&quot;Error medio de aforo: %.3f niveles%n&quot;, inf.errorMedioAforo()));</span>
+<span class="nc" id="L268">        sb.append(String.format(&quot;Franjas correctas (|error| &lt;= 1): %.2f %% %s%n&quot;,</span>
+<span class="nc" id="L269">                inf.pctFranjasCorrectas(),</span>
+<span class="nc bnc" id="L270" title="All 2 branches missed.">                inf.pctFranjasCorrectas() &gt;= 90.0 ? &quot;[Cumple OE-04 &gt;= 90 %]&quot; : &quot;&quot;));</span>
+<span class="nc" id="L271">        sb.append(String.format(&quot;Reportes emitidos: %d honestos · %d maliciosos%n%n&quot;,</span>
+<span class="nc" id="L272">                inf.reportesHonestos(), inf.reportesMaliciosos()));</span>
+<span class="nc" id="L273">        sb.append(&quot;Error medio por local:\n&quot;);</span>
+<span class="nc bnc" id="L274" title="All 2 branches missed.">        for (var entry : inf.errorMedioPorLocal().entrySet()) {</span>
+<span class="nc" id="L275">            String nombre = nombresLocal.getOrDefault(entry.getKey(), &quot;Local #&quot; + entry.getKey());</span>
+<span class="nc" id="L276">            sb.append(String.format(&quot;  - %s: %.3f niveles%n&quot;, nombre, entry.getValue()));</span>
+<span class="nc" id="L277">        }</span>
+<span class="nc" id="L278">        areaInforme.setText(sb.toString());</span>
+<span class="nc" id="L279">        lblProgreso.setText(&quot;Simulación finalizada.&quot;);</span>
+<span class="nc" id="L280">        barraProgreso.setProgress(1.0);</span>
+<span class="nc" id="L281">    }</span>
+
+    private void cargarHistorial() {
+<span class="nc" id="L284">        listaHistorial.getItems().setAll(contexto.getSimuladorNoche().listarSimulaciones());</span>
+<span class="nc" id="L285">    }</span>
+
+    private void restaurarBotones() {
+<span class="nc" id="L288">        btnIniciar.setDisable(false);</span>
+<span class="nc" id="L289">        btnPausar.setDisable(true);</span>
+<span class="nc" id="L290">        btnPausar.setText(&quot;Pausar&quot;);</span>
+<span class="nc" id="L291">        btnDetener.setDisable(true);</span>
+<span class="nc" id="L292">    }</span>
+
+    private void mostrarError(String texto) {
+<span class="nc" id="L295">        lblError.getStyleClass().setAll(&quot;error-label&quot;);</span>
+<span class="nc" id="L296">        lblError.setText(texto);</span>
+<span class="nc" id="L297">        lblError.setVisible(true);</span>
+<span class="nc" id="L298">        lblError.setManaged(true);</span>
+<span class="nc" id="L299">    }</span>
+
+    private void limpiarError() {
+<span class="nc" id="L302">        lblError.setVisible(false);</span>
+<span class="nc" id="L303">        lblError.setManaged(false);</span>
+<span class="nc" id="L304">    }</span>
+
+<span class="nc" id="L306">    private record OpcionVelocidad(String etiqueta, int multiplicador) {</span>
+        @Override
+        public String toString() {
+<span class="nc" id="L309">            return etiqueta;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

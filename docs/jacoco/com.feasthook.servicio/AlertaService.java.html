@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AlertaService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">AlertaService.java</span></div><h1>AlertaService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.modelo.Alerta;
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Notificacion;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.TipoAlerta;
+import com.feasthook.modelo.TramoPrecio;
+import com.feasthook.persistencia.AlertaRepository;
+import com.feasthook.persistencia.FavoritoRepository;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.NotificacionRepository;
+import com.feasthook.persistencia.jdbc.TransactionManager;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Evalúa y gestiona las alertas automáticas de cada local (RN-05.3, RN-05.4, RF-21, RF-22).
+ * Garantiza como máximo una alerta activa por local y tipo mediante bloqueo de fila (SELECT ... FOR UPDATE).
+ */
+public class AlertaService {
+
+    private final AlertaRepository alertaRepository;
+    private final NotificacionRepository notificacionRepository;
+    private final FavoritoRepository favoritoRepository;
+    private final LocalRepository localRepository;
+    private final LocalService localService;
+    private final TransactionManager transactionManager;
+    private final Clock reloj;
+
+    private final double precioFactor;
+    private final int precioVentanaMin;
+    private final int precioMinReportes;
+    private final double precioDiferenciaMax;
+    private final double vacioFiabilidad;
+
+    public AlertaService(AlertaRepository alertaRepository,
+                         NotificacionRepository notificacionRepository,
+                         FavoritoRepository favoritoRepository,
+                         LocalRepository localRepository,
+                         LocalService localService,
+                         TransactionManager transactionManager,
+                         Configuracion config,
+<span class="fc" id="L54">                         Clock reloj) {</span>
+<span class="fc" id="L55">        this.alertaRepository = alertaRepository;</span>
+<span class="fc" id="L56">        this.notificacionRepository = notificacionRepository;</span>
+<span class="fc" id="L57">        this.favoritoRepository = favoritoRepository;</span>
+<span class="fc" id="L58">        this.localRepository = localRepository;</span>
+<span class="fc" id="L59">        this.localService = localService;</span>
+<span class="fc" id="L60">        this.transactionManager = transactionManager;</span>
+<span class="fc" id="L61">        this.reloj = reloj;</span>
+<span class="fc" id="L62">        this.precioFactor = config.decimal(&quot;alerta.precioFactor&quot;);</span>
+<span class="fc" id="L63">        this.precioVentanaMin = config.entero(&quot;alerta.precioVentanaMin&quot;);</span>
+<span class="fc" id="L64">        this.precioMinReportes = config.entero(&quot;alerta.precioMinReportes&quot;);</span>
+<span class="fc" id="L65">        this.precioDiferenciaMax = config.decimal(&quot;alerta.precioDiferenciaMax&quot;);</span>
+<span class="fc" id="L66">        this.vacioFiabilidad = config.decimal(&quot;alerta.vacioFiabilidad&quot;);</span>
+<span class="fc" id="L67">    }</span>
+
+    public void evaluar(Local local, EstadoLocal estado, List&lt;Reporte&gt; reportes) {
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        if (local == null) {</span>
+<span class="nc" id="L71">            return;</span>
+        }
+<span class="fc" id="L73">        Instant ahora = reloj.instant();</span>
+<span class="fc" id="L74">        ZonedDateTime ahoraZoned = ZonedDateTime.ofInstant(ahora, reloj.getZone());</span>
+
+<span class="fc" id="L76">        transactionManager.enTransaccion(() -&gt; {</span>
+            // Bloqueo sobre el local para asegurar como máximo una alerta activa por tipo
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">            if (localRepository.bloquearPorId(local.getId()).isEmpty()) {</span>
+<span class="nc" id="L79">                return;</span>
+            }
+<span class="fc" id="L81">            evaluarDiscrepanciaPrecio(local, reportes, ahora, ahoraZoned);</span>
+<span class="fc" id="L82">            evaluarLocalVacio(local, estado, ahora);</span>
+<span class="fc" id="L83">        });</span>
+<span class="fc" id="L84">    }</span>
+
+    public List&lt;Notificacion&gt; listarNotificaciones(long usuarioId) {
+<span class="fc" id="L87">        return notificacionRepository.listarPorUsuario(usuarioId);</span>
+    }
+
+    public int contarNoLeidas(long usuarioId) {
+<span class="fc" id="L91">        return notificacionRepository.contarNoLeidas(usuarioId);</span>
+    }
+
+    public void marcarLeida(long notificacionId) {
+<span class="nc" id="L95">        notificacionRepository.marcarLeida(notificacionId);</span>
+<span class="nc" id="L96">    }</span>
+
+    public Optional&lt;Alerta&gt; buscarAlerta(long alertaId) {
+<span class="nc" id="L99">        return alertaRepository.buscarPorId(alertaId);</span>
+    }
+
+    // RN-05.3: &gt;= 3 reportes válidos de autores distintos en los últimos 60 min
+    // con precio &gt;= oficial * 1.10 y diferencia entre ellos &lt;= 10 %
+    private void evaluarDiscrepanciaPrecio(Local local, List&lt;Reporte&gt; reportes,
+                                           Instant ahora, ZonedDateTime ahoraZoned) {
+<span class="fc" id="L106">        Optional&lt;TramoPrecio&gt; tramoOpt = localService.tramoVigente(local.getId(), ahoraZoned);</span>
+<span class="pc bpc" id="L107" title="2 of 4 branches missed.">        if (tramoOpt.isEmpty() || reportes == null) {</span>
+<span class="nc" id="L108">            cerrarSiActiva(local.getId(), TipoAlerta.DISCREPANCIA_PRECIO, ahora);</span>
+<span class="nc" id="L109">            return;</span>
+        }
+
+<span class="fc" id="L112">        double precioOficial = tramoOpt.get().getPrecioEntrada().doubleValue();</span>
+<span class="fc" id="L113">        Instant desde = ahora.minus(precioVentanaMin, ChronoUnit.MINUTES);</span>
+
+<span class="fc" id="L115">        Map&lt;Long, Double&gt; preciosPorAutor = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        for (Reporte r : reportes) {</span>
+<span class="pc bpc" id="L117" title="1 of 6 branches missed.">            if (!r.cuentaParaConsenso() || r.getPrecioEntrada() == null || r.getInstante().isBefore(desde)) {</span>
+<span class="nc" id="L118">                continue;</span>
+            }
+<span class="fc" id="L120">            double reportado = r.getPrecioEntrada().doubleValue();</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">            boolean superaOficial = precioOficial == 0.0</span>
+<span class="nc bnc" id="L122" title="All 2 branches missed.">                    ? reportado &gt; 0.0</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">                    : reportado &gt;= precioOficial * precioFactor;</span>
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">            if (superaOficial) {</span>
+<span class="fc" id="L125">                preciosPorAutor.putIfAbsent(r.getUsuarioId(), reportado);</span>
+            }
+<span class="fc" id="L127">        }</span>
+
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (preciosPorAutor.size() &lt; precioMinReportes) {</span>
+<span class="fc" id="L130">            cerrarSiActiva(local.getId(), TipoAlerta.DISCREPANCIA_PRECIO, ahora);</span>
+<span class="fc" id="L131">            return;</span>
+        }
+
+<span class="fc" id="L134">        double min = Double.MAX_VALUE;</span>
+<span class="fc" id="L135">        double max = Double.MIN_VALUE;</span>
+<span class="fc" id="L136">        double suma = 0.0;</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        for (double p : preciosPorAutor.values()) {</span>
+<span class="fc" id="L138">            min = Math.min(min, p);</span>
+<span class="fc" id="L139">            max = Math.max(max, p);</span>
+<span class="fc" id="L140">            suma += p;</span>
+<span class="fc" id="L141">        }</span>
+
+<span class="pc bpc" id="L143" title="2 of 4 branches missed.">        if (max &gt; 0.0 &amp;&amp; (max - min) &lt;= max * precioDiferenciaMax) {</span>
+<span class="fc" id="L144">            double media = suma / preciosPorAutor.size();</span>
+<span class="fc" id="L145">            String valor = String.format(&quot;Oficial %.2f € · Reportado ~%.2f €&quot;,</span>
+<span class="fc" id="L146">                    BigDecimal.valueOf(precioOficial), media);</span>
+<span class="fc" id="L147">            abrirSiNoExiste(local.getId(), TipoAlerta.DISCREPANCIA_PRECIO, valor, ahora);</span>
+<span class="fc" id="L148">        } else {</span>
+<span class="nc" id="L149">            cerrarSiActiva(local.getId(), TipoAlerta.DISCREPANCIA_PRECIO, ahora);</span>
+        }
+<span class="fc" id="L151">    }</span>
+
+    // RN-05.4: mediana de aforo &lt;= 1, cola 0 y F &gt;= 70 %
+    private void evaluarLocalVacio(Local local, EstadoLocal estado, Instant ahora) {
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">        boolean vacio = estado != null</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                &amp;&amp; estado.suficiente()</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">                &amp;&amp; estado.nivelAforo() != null</span>
+<span class="pc bpc" id="L158" title="1 of 2 branches missed.">                &amp;&amp; estado.nivelAforo() &lt;= 1</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">                &amp;&amp; (estado.colaMin() == null || estado.colaMin() == 0)</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">                &amp;&amp; estado.fiabilidad() &gt;= vacioFiabilidad;</span>
+
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (vacio) {</span>
+<span class="fc" id="L163">            long pct = Math.round(estado.fiabilidad() * 100);</span>
+<span class="fc" id="L164">            String valor = String.format(&quot;Aforo %d/5 · fiabilidad %d %%&quot;, estado.nivelAforo(), pct);</span>
+<span class="fc" id="L165">            abrirSiNoExiste(local.getId(), TipoAlerta.LOCAL_VACIO, valor, ahora);</span>
+<span class="fc" id="L166">        } else {</span>
+<span class="fc" id="L167">            cerrarSiActiva(local.getId(), TipoAlerta.LOCAL_VACIO, ahora);</span>
+        }
+<span class="fc" id="L169">    }</span>
+
+    private void abrirSiNoExiste(long localId, TipoAlerta tipo, String valorDetectado, Instant ahora) {
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">        if (alertaRepository.buscarActiva(localId, tipo).isPresent()) {</span>
+<span class="nc" id="L173">            return;</span>
+        }
+<span class="fc" id="L175">        Alerta nueva = alertaRepository.guardar(new Alerta(null, localId, tipo, ahora, null, valorDetectado));</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        for (Long usuarioId : favoritoRepository.listarUsuariosConFavorito(localId)) {</span>
+<span class="fc" id="L177">            notificacionRepository.guardar(new Notificacion(null, nueva.getId(), usuarioId, false, ahora));</span>
+<span class="fc" id="L178">        }</span>
+<span class="fc" id="L179">    }</span>
+
+    private void cerrarSiActiva(long localId, TipoAlerta tipo, Instant ahora) {
+<span class="fc" id="L182">        alertaRepository.buscarActiva(localId, tipo)</span>
+<span class="fc" id="L183">                .ifPresent(activa -&gt; alertaRepository.cerrar(activa.getId(), ahora));</span>
+<span class="fc" id="L184">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

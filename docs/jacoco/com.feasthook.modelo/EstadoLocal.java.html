@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EstadoLocal.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">EstadoLocal.java</span></div><h1>EstadoLocal.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+import java.math.BigDecimal;
+
+/**
+ * Estado consensuado actual de un local calculado al vuelo (no se persiste en Local).
+ */
+<span class="fc" id="L8">public record EstadoLocal(</span>
+        Integer nivelAforo,
+        Integer colaMin,
+        BigDecimal precioEntrada,
+        BigDecimal precioCopa,
+        double fiabilidad,
+        double pesoTotal,
+        int nReportes) {
+
+    public static EstadoLocal sinDatos(double pesoTotal, int nReportes) {
+<span class="fc" id="L18">        return new EstadoLocal(null, null, null, null, 0.0, pesoTotal, nReportes);</span>
+    }
+
+    public boolean suficiente() {
+<span class="pc bpc" id="L22" title="3 of 8 branches missed.">        return nivelAforo != null || colaMin != null || precioEntrada != null || precioCopa != null;</span>
+    }
+
+    public boolean suficiente(double sMin) {
+<span class="nc bnc" id="L26" title="All 4 branches missed.">        return pesoTotal &gt;= sMin &amp;&amp; suficiente();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

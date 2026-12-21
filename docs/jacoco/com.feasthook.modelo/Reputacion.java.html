@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Reputacion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">Reputacion.java</span></div><h1>Reputacion.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/**
+ * Reputación de un usuario, acotada siempre al intervalo [0.10, 2.00] (RN-04.1).
+ */
+public record Reputacion(BigDecimal valor) {
+
+<span class="fc" id="L11">    public static final BigDecimal MIN = new BigDecimal(&quot;0.10&quot;);</span>
+<span class="fc" id="L12">    public static final BigDecimal MAX = new BigDecimal(&quot;2.00&quot;);</span>
+<span class="fc" id="L13">    public static final BigDecimal INICIAL = new BigDecimal(&quot;1.00&quot;);</span>
+
+<span class="fc" id="L15">    public Reputacion {</span>
+<span class="fc bfc" id="L16" title="All 2 branches covered.">        if (valor == null) {</span>
+<span class="fc" id="L17">            throw new IllegalArgumentException(&quot;La reputación no puede ser nula&quot;);</span>
+        }
+<span class="fc" id="L19">        valor = valor.setScale(2, RoundingMode.HALF_UP);</span>
+<span class="fc bfc" id="L20" title="All 4 branches covered.">        if (valor.compareTo(MIN) &lt; 0 || valor.compareTo(MAX) &gt; 0) {</span>
+<span class="fc" id="L21">            throw new IllegalArgumentException(&quot;La reputación debe estar entre 0.10 y 2.00: &quot; + valor);</span>
+        }
+<span class="fc" id="L23">    }</span>
+
+    public static Reputacion inicial() {
+<span class="fc" id="L26">        return new Reputacion(INICIAL);</span>
+    }
+
+    public static Reputacion de(double valor) {
+<span class="fc" id="L30">        return new Reputacion(BigDecimal.valueOf(valor));</span>
+    }
+
+    // RN-04.2: suma o resta el delta y recorta al intervalo [0.10, 2.00]
+    public Reputacion aplicar(BigDecimal delta) {
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (delta == null) {</span>
+<span class="fc" id="L36">            throw new IllegalArgumentException(&quot;El cambio de reputación no puede ser nulo&quot;);</span>
+        }
+<span class="fc" id="L38">        BigDecimal nuevo = this.valor.add(delta).setScale(2, RoundingMode.HALF_UP);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (nuevo.compareTo(MIN) &lt; 0) {</span>
+<span class="fc" id="L40">            nuevo = MIN;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        } else if (nuevo.compareTo(MAX) &gt; 0) {</span>
+<span class="fc" id="L42">            nuevo = MAX;</span>
+        }
+<span class="fc" id="L44">        return new Reputacion(nuevo);</span>
+    }
+
+    public double comoDouble() {
+<span class="fc" id="L48">        return valor.doubleValue();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

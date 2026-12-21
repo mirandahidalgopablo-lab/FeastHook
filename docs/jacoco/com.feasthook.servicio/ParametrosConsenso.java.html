@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ParametrosConsenso.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">ParametrosConsenso.java</span></div><h1>ParametrosConsenso.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.config.Configuracion;
+
+/**
+ * Parámetros configurables del motor de consenso y detección de anomalías (RN-02, RN-03, RNF-05).
+ */
+<span class="fc" id="L8">public record ParametrosConsenso(</span>
+        double vidaMediaMin,
+        double tMaxMin,
+        double sMin,
+        double k,
+        int nMin,
+        double toleranciaAforo,
+        double toleranciaCola,
+        double toleranciaEntrada,
+        double umbralSospecha) {
+
+    public static ParametrosConsenso desde(Configuracion config) {
+<span class="fc" id="L20">        return new ParametrosConsenso(</span>
+<span class="fc" id="L21">                config.decimal(&quot;consenso.vidaMediaMin&quot;),</span>
+<span class="fc" id="L22">                config.decimal(&quot;consenso.tMaxMin&quot;),</span>
+<span class="fc" id="L23">                config.decimal(&quot;consenso.sMin&quot;),</span>
+<span class="fc" id="L24">                config.decimal(&quot;consenso.k&quot;),</span>
+<span class="fc" id="L25">                config.entero(&quot;consenso.nMin&quot;),</span>
+<span class="fc" id="L26">                config.decimal(&quot;consenso.toleranciaAforo&quot;),</span>
+<span class="fc" id="L27">                config.decimal(&quot;consenso.toleranciaCola&quot;),</span>
+<span class="fc" id="L28">                config.decimal(&quot;consenso.toleranciaEntrada&quot;),</span>
+<span class="fc" id="L29">                config.decimal(&quot;reputacion.umbralSospecha&quot;)</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RelojAplicacion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.util</a> &gt; <span class="el_source">RelojAplicacion.java</span></div><h1>RelojAplicacion.java</h1><pre class="source lang-java linenums">package com.feasthook.util;
+
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.TemporalAdjusters;
+
+/**
+ * Reloj de la aplicación que funciona con la hora real del sistema o, cuando se activa
+ * el modo prueba, simula un viernes a las 23:50 avanzando segundo a segundo para permitir
+ * probar reportes, consenso, precios y votos cualquier día a cualquier hora.
+ */
+public class RelojAplicacion extends Clock {
+
+    private final ZoneId zona;
+    private volatile boolean modoPrueba;
+    private volatile Instant baseSimulada;
+    private volatile Instant referenciaReal;
+
+<span class="nc" id="L23">    public RelojAplicacion(ZoneId zona) {</span>
+<span class="nc" id="L24">        this.zona = zona;</span>
+<span class="nc" id="L25">    }</span>
+
+    public synchronized void activarModoPrueba(boolean activo) {
+<span class="nc" id="L28">        this.modoPrueba = activo;</span>
+<span class="nc bnc" id="L29" title="All 2 branches missed.">        if (activo) {</span>
+<span class="nc" id="L30">            ZonedDateTime viernesNoche = ZonedDateTime.now(zona)</span>
+<span class="nc" id="L31">                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY))</span>
+<span class="nc" id="L32">                    .withHour(23)</span>
+<span class="nc" id="L33">                    .withMinute(50)</span>
+<span class="nc" id="L34">                    .withSecond(0)</span>
+<span class="nc" id="L35">                    .withNano(0);</span>
+<span class="nc" id="L36">            this.baseSimulada = viernesNoche.toInstant();</span>
+<span class="nc" id="L37">            this.referenciaReal = Instant.now();</span>
+        }
+<span class="nc" id="L39">    }</span>
+
+    public boolean isModoPrueba() {
+<span class="nc" id="L42">        return modoPrueba;</span>
+    }
+
+    @Override
+    public ZoneId getZone() {
+<span class="nc" id="L47">        return zona;</span>
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+<span class="nc" id="L52">        RelojAplicacion copia = new RelojAplicacion(zone);</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">        if (this.modoPrueba) {</span>
+<span class="nc" id="L54">            copia.activarModoPrueba(true);</span>
+        }
+<span class="nc" id="L56">        return copia;</span>
+    }
+
+    @Override
+    public Instant instant() {
+<span class="nc bnc" id="L61" title="All 2 branches missed.">        if (!modoPrueba) {</span>
+<span class="nc" id="L62">            return Instant.now();</span>
+        }
+<span class="nc" id="L64">        Duration transcurrido = Duration.between(referenciaReal, Instant.now());</span>
+<span class="nc bnc" id="L65" title="All 2 branches missed.">        return baseSimulada.plus(transcurrido.isNegative() ? Duration.ZERO : transcurrido);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

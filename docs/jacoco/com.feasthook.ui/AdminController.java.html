@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">AdminController.java</span></div><h1>AdminController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.PersistenciaException;
+import com.feasthook.excepcion.ReglaNegocioException;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.TipoLocal;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
+
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Controlador del panel de administración P-09: locales, reportes sospechosos y usuarios.
+ */
+<span class="nc" id="L30">public class AdminController implements Navegador.ControladorVista {</span>
+
+<span class="nc" id="L32">    private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern(&quot;dd/MM HH:mm&quot;);</span>
+
+    @FXML private Label lblAdmin;
+    @FXML private Label lblMensaje;
+
+    @FXML private ListView&lt;Local&gt; listaLocales;
+    @FXML private TextField campoLocalNombre;
+    @FXML private ComboBox&lt;TipoLocal&gt; comboLocalTipo;
+    @FXML private TextField campoLocalLat;
+    @FXML private TextField campoLocalLon;
+    @FXML private TextField campoLocalDireccion;
+    @FXML private TextField campoLocalAforo;
+    @FXML private ComboBox&lt;OpcionPromotor&gt; comboLocalPromotor;
+    @FXML private CheckBox chkLocalActivo;
+
+    @FXML private ListView&lt;Reporte&gt; listaSospechosos;
+    @FXML private ListView&lt;Usuario&gt; listaUsuarios;
+    @FXML private TextField campoMotivoSuspension;
+
+    private AppContext contexto;
+    private Navegador navegador;
+    private Local localEnEdicion;
+<span class="nc" id="L54">    private final Map&lt;Long, String&gt; nombresLocal = new HashMap&lt;&gt;();</span>
+
+    @Override
+    public void inicializar(AppContext contexto, Navegador navegador) {
+<span class="nc" id="L58">        this.contexto = contexto;</span>
+<span class="nc" id="L59">        this.navegador = navegador;</span>
+
+<span class="nc" id="L61">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L62" title="All 2 branches missed.">        if (u != null) {</span>
+<span class="nc" id="L63">            lblAdmin.setText(u.getAlias());</span>
+        }
+
+<span class="nc" id="L66">        configurarControles();</span>
+<span class="nc" id="L67">        cargarDatos();</span>
+<span class="nc" id="L68">    }</span>
+
+    private void configurarControles() {
+<span class="nc" id="L71">        comboLocalTipo.getItems().setAll(TipoLocal.values());</span>
+<span class="nc" id="L72">        comboLocalTipo.getSelectionModel().selectFirst();</span>
+
+<span class="nc" id="L74">        listaLocales.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local l, boolean empty) {
+<span class="nc" id="L77">                super.updateItem(l, empty);</span>
+<span class="nc bnc" id="L78" title="All 4 branches missed.">                if (empty || l == null) {</span>
+<span class="nc" id="L79">                    setText(null);</span>
+                } else {
+<span class="nc bnc" id="L81" title="All 2 branches missed.">                    String estado = l.isActivo() ? &quot;Activo&quot; : &quot;Inactivo&quot;;</span>
+<span class="nc" id="L82">                    setText(l.getNombre() + &quot; · &quot; + l.getTipo().getEtiqueta() + &quot; · &quot; + estado);</span>
+                }
+<span class="nc" id="L84">            }</span>
+        });
+<span class="nc" id="L86">        listaLocales.getSelectionModel().selectedItemProperty().addListener((obs, a, sel) -&gt; {</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">            if (sel != null) {</span>
+<span class="nc" id="L88">                cargarLocalEnFormulario(sel);</span>
+            }
+<span class="nc" id="L90">        });</span>
+
+<span class="nc" id="L92">        listaSospechosos.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Reporte r, boolean empty) {
+<span class="nc" id="L95">                super.updateItem(r, empty);</span>
+<span class="nc bnc" id="L96" title="All 4 branches missed.">                if (empty || r == null) {</span>
+<span class="nc" id="L97">                    setText(null);</span>
+                } else {
+<span class="nc" id="L99">                    String nombre = nombresLocal.getOrDefault(r.getLocalId(), &quot;Local #&quot; + r.getLocalId());</span>
+<span class="nc" id="L100">                    String fecha = FECHA_FMT.format(r.getInstante().atZone(contexto.getReloj().getZone()));</span>
+<span class="nc" id="L101">                    setText(String.format(&quot;#%d · %s · %s · Usuario #%d · aforo=%s cola=%s entrada=%s&quot;,</span>
+<span class="nc" id="L102">                            r.getId(), nombre, fecha, r.getUsuarioId(),</span>
+<span class="nc" id="L103">                            r.getNivelAforo(), r.getColaMin(), r.getPrecioEntrada()));</span>
+                }
+<span class="nc" id="L105">            }</span>
+        });
+
+<span class="nc" id="L108">        listaUsuarios.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Usuario u, boolean empty) {
+<span class="nc" id="L111">                super.updateItem(u, empty);</span>
+<span class="nc bnc" id="L112" title="All 4 branches missed.">                if (empty || u == null) {</span>
+<span class="nc" id="L113">                    setText(null);</span>
+                } else {
+<span class="nc bnc" id="L115" title="All 2 branches missed.">                    String motivo = u.getMotivoSuspension() != null ? &quot; (&quot; + u.getMotivoSuspension() + &quot;)&quot; : &quot;&quot;;</span>
+<span class="nc" id="L116">                    setText(String.format(&quot;%s &lt;%s&gt; · %s · Rep: %s · %s%s&quot;,</span>
+<span class="nc" id="L117">                            u.getAlias(), u.getEmail(), u.getRol(), u.getReputacion().valor(),</span>
+<span class="nc" id="L118">                            u.getEstado(), motivo));</span>
+                }
+<span class="nc" id="L120">            }</span>
+        });
+<span class="nc" id="L122">    }</span>
+
+    @FXML
+    protected void cargarDatos() {
+<span class="nc" id="L126">        nombresLocal.clear();</span>
+<span class="nc" id="L127">        var locales = contexto.getAdminService().listarTodosLocales();</span>
+<span class="nc bnc" id="L128" title="All 2 branches missed.">        for (Local l : locales) {</span>
+<span class="nc" id="L129">            nombresLocal.put(l.getId(), l.getNombre());</span>
+<span class="nc" id="L130">        }</span>
+<span class="nc" id="L131">        listaLocales.getItems().setAll(locales);</span>
+
+<span class="nc" id="L133">        comboLocalPromotor.getItems().clear();</span>
+<span class="nc" id="L134">        comboLocalPromotor.getItems().add(new OpcionPromotor(&quot;Sin promotor asignado&quot;, null));</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">        for (Usuario p : contexto.getAdminService().listarPromotores()) {</span>
+<span class="nc" id="L136">            comboLocalPromotor.getItems().add(new OpcionPromotor(p.getAlias() + &quot; (&quot; + p.getEmail() + &quot;)&quot;, p.getId()));</span>
+<span class="nc" id="L137">        }</span>
+<span class="nc" id="L138">        comboLocalPromotor.getSelectionModel().selectFirst();</span>
+
+<span class="nc" id="L140">        listaSospechosos.getItems().setAll(contexto.getAdminService().listarReportesSospechosos());</span>
+<span class="nc" id="L141">        listaUsuarios.getItems().setAll(contexto.getAdminService().listarUsuarios());</span>
+<span class="nc" id="L142">    }</span>
+
+    private void cargarLocalEnFormulario(Local l) {
+<span class="nc" id="L145">        localEnEdicion = l;</span>
+<span class="nc" id="L146">        campoLocalNombre.setText(l.getNombre());</span>
+<span class="nc" id="L147">        comboLocalTipo.setValue(l.getTipo());</span>
+<span class="nc" id="L148">        campoLocalLat.setText(String.valueOf(l.getUbicacion().latitud()));</span>
+<span class="nc" id="L149">        campoLocalLon.setText(String.valueOf(l.getUbicacion().longitud()));</span>
+<span class="nc" id="L150">        campoLocalDireccion.setText(l.getDireccion());</span>
+<span class="nc" id="L151">        campoLocalAforo.setText(String.valueOf(l.getAforoLegal()));</span>
+<span class="nc" id="L152">        chkLocalActivo.setSelected(l.isActivo());</span>
+
+<span class="nc" id="L154">        comboLocalPromotor.getSelectionModel().selectFirst();</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">        if (l.getPromotorId() != null) {</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">            for (OpcionPromotor op : comboLocalPromotor.getItems()) {</span>
+<span class="nc bnc" id="L157" title="All 2 branches missed.">                if (l.getPromotorId().equals(op.id())) {</span>
+<span class="nc" id="L158">                    comboLocalPromotor.setValue(op);</span>
+<span class="nc" id="L159">                    break;</span>
+                }
+<span class="nc" id="L161">            }</span>
+        }
+<span class="nc" id="L163">    }</span>
+
+    @FXML
+    private void alNuevoLocal() {
+<span class="nc" id="L167">        localEnEdicion = null;</span>
+<span class="nc" id="L168">        listaLocales.getSelectionModel().clearSelection();</span>
+<span class="nc" id="L169">        campoLocalNombre.clear();</span>
+<span class="nc" id="L170">        campoLocalLat.clear();</span>
+<span class="nc" id="L171">        campoLocalLon.clear();</span>
+<span class="nc" id="L172">        campoLocalDireccion.clear();</span>
+<span class="nc" id="L173">        campoLocalAforo.clear();</span>
+<span class="nc" id="L174">        chkLocalActivo.setSelected(true);</span>
+<span class="nc" id="L175">        comboLocalPromotor.getSelectionModel().selectFirst();</span>
+<span class="nc" id="L176">    }</span>
+
+    @FXML
+    private void alGuardarLocal() {
+<span class="nc" id="L180">        limpiarMensaje();</span>
+        try {
+<span class="nc" id="L182">            double lat = parsearDouble(campoLocalLat.getText(), &quot;latitud&quot;);</span>
+<span class="nc" id="L183">            double lon = parsearDouble(campoLocalLon.getText(), &quot;longitud&quot;);</span>
+<span class="nc" id="L184">            int aforo = parsearInt(campoLocalAforo.getText(), &quot;aforo legal&quot;);</span>
+<span class="nc" id="L185">            Coordenada coord = new Coordenada(lat, lon);</span>
+
+            // CL-04: si cae fuera del área aproximada de Sevilla, pedir confirmación
+<span class="nc bnc" id="L188" title="All 8 branches missed.">            if (lat &lt; 37.30 || lat &gt; 37.46 || lon &lt; -6.08 || lon &gt; -5.88) {</span>
+<span class="nc" id="L189">                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,</span>
+                        &quot;Las coordenadas quedan fuera de Sevilla. ¿Guardar igualmente?&quot;);
+<span class="nc" id="L191">                confirm.setHeaderText(null);</span>
+<span class="nc" id="L192">                Optional&lt;ButtonType&gt; resp = confirm.showAndWait();</span>
+<span class="nc bnc" id="L193" title="All 4 branches missed.">                if (resp.isEmpty() || resp.get() != ButtonType.OK) {</span>
+<span class="nc" id="L194">                    return;</span>
+                }
+            }
+
+<span class="nc" id="L198">            OpcionPromotor prom = comboLocalPromotor.getValue();</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">            Long promotorId = prom != null ? prom.id() : null;</span>
+
+<span class="nc bnc" id="L201" title="All 2 branches missed.">            Local local = localEnEdicion != null ? localEnEdicion : new Local();</span>
+<span class="nc" id="L202">            local.setNombre(campoLocalNombre.getText().trim());</span>
+<span class="nc" id="L203">            local.setTipo(comboLocalTipo.getValue());</span>
+<span class="nc" id="L204">            local.setUbicacion(coord);</span>
+<span class="nc" id="L205">            local.setDireccion(campoLocalDireccion.getText().trim());</span>
+<span class="nc" id="L206">            local.setAforoLegal(aforo);</span>
+<span class="nc" id="L207">            local.setActivo(chkLocalActivo.isSelected());</span>
+<span class="nc" id="L208">            local.setPromotorId(promotorId);</span>
+
+<span class="nc" id="L210">            contexto.getAdminService().guardarLocal(contexto.getSesionActual().getUsuario(), local);</span>
+<span class="nc" id="L211">            mostrarMensaje(&quot;Local guardado correctamente.&quot;, false);</span>
+<span class="nc" id="L212">            alNuevoLocal();</span>
+<span class="nc" id="L213">            cargarDatos();</span>
+<span class="nc" id="L214">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L215">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L216">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L217">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L218">        }</span>
+<span class="nc" id="L219">    }</span>
+
+    @FXML
+    private void alDescartarReporte() {
+<span class="nc" id="L223">        limpiarMensaje();</span>
+<span class="nc" id="L224">        Reporte sel = listaSospechosos.getSelectionModel().getSelectedItem();</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">        if (sel == null) {</span>
+<span class="nc" id="L226">            return;</span>
+        }
+        try {
+<span class="nc" id="L229">            contexto.getAdminService().descartarReporteSospechoso(</span>
+<span class="nc" id="L230">                    contexto.getSesionActual().getUsuario(), sel.getId());</span>
+<span class="nc" id="L231">            mostrarMensaje(&quot;Reporte #&quot; + sel.getId() + &quot; descartado y reputación actualizada.&quot;, false);</span>
+<span class="nc" id="L232">            cargarDatos();</span>
+<span class="nc" id="L233">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L234">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L235">        }</span>
+<span class="nc" id="L236">    }</span>
+
+    @FXML
+    private void alSuspenderUsuario() {
+<span class="nc" id="L240">        limpiarMensaje();</span>
+<span class="nc" id="L241">        Usuario sel = listaUsuarios.getSelectionModel().getSelectedItem();</span>
+<span class="nc bnc" id="L242" title="All 2 branches missed.">        if (sel == null) {</span>
+<span class="nc" id="L243">            return;</span>
+        }
+        try {
+<span class="nc" id="L246">            contexto.getAdminService().suspenderUsuario(</span>
+<span class="nc" id="L247">                    contexto.getSesionActual().getUsuario(), sel.getId(), campoMotivoSuspension.getText());</span>
+<span class="nc" id="L248">            campoMotivoSuspension.clear();</span>
+<span class="nc" id="L249">            mostrarMensaje(&quot;Usuario '&quot; + sel.getAlias() + &quot;' suspendido.&quot;, false);</span>
+<span class="nc" id="L250">            cargarDatos();</span>
+<span class="nc" id="L251">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L252">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L253">        }</span>
+<span class="nc" id="L254">    }</span>
+
+    @FXML
+    private void alReactivarUsuario() {
+<span class="nc" id="L258">        limpiarMensaje();</span>
+<span class="nc" id="L259">        Usuario sel = listaUsuarios.getSelectionModel().getSelectedItem();</span>
+<span class="nc bnc" id="L260" title="All 2 branches missed.">        if (sel == null) {</span>
+<span class="nc" id="L261">            return;</span>
+        }
+        try {
+<span class="nc" id="L264">            contexto.getAdminService().reactivarUsuario(</span>
+<span class="nc" id="L265">                    contexto.getSesionActual().getUsuario(), sel.getId());</span>
+<span class="nc" id="L266">            mostrarMensaje(&quot;Usuario '&quot; + sel.getAlias() + &quot;' reactivado.&quot;, false);</span>
+<span class="nc" id="L267">            cargarDatos();</span>
+<span class="nc" id="L268">        } catch (ReglaNegocioException | PersistenciaException e) {</span>
+<span class="nc" id="L269">            mostrarMensaje(e.getMessage(), true);</span>
+<span class="nc" id="L270">        }</span>
+<span class="nc" id="L271">    }</span>
+
+    @FXML
+    private void alAbrirSimulador() {
+<span class="nc" id="L275">        navegador.irASimulador();</span>
+<span class="nc" id="L276">    }</span>
+
+    @FXML
+    private void alVerMapa() {
+<span class="nc" id="L280">        navegador.irAMapa();</span>
+<span class="nc" id="L281">    }</span>
+
+    @FXML
+    private void alCerrarSesion() {
+<span class="nc" id="L285">        contexto.getAuthService().cerrarSesion();</span>
+<span class="nc" id="L286">        navegador.irALogin();</span>
+<span class="nc" id="L287">    }</span>
+
+    private double parsearDouble(String txt, String campo) {
+        try {
+<span class="nc" id="L291">            return Double.parseDouble(txt.trim().replace(',', '.'));</span>
+<span class="nc" id="L292">        } catch (Exception e) {</span>
+<span class="nc" id="L293">            throw new DatoInvalidoException(&quot;Valor numérico inválido en &quot; + campo);</span>
+        }
+    }
+
+    private int parsearInt(String txt, String campo) {
+        try {
+<span class="nc" id="L299">            return Integer.parseInt(txt.trim());</span>
+<span class="nc" id="L300">        } catch (Exception e) {</span>
+<span class="nc" id="L301">            throw new DatoInvalidoException(&quot;Número entero inválido en &quot; + campo);</span>
+        }
+    }
+
+    private void mostrarMensaje(String texto, boolean esError) {
+<span class="nc bnc" id="L306" title="All 2 branches missed.">        lblMensaje.getStyleClass().setAll(esError ? &quot;error-label&quot; : &quot;exito-label&quot;);</span>
+<span class="nc" id="L307">        lblMensaje.setText(texto);</span>
+<span class="nc" id="L308">        lblMensaje.setVisible(true);</span>
+<span class="nc" id="L309">        lblMensaje.setManaged(true);</span>
+<span class="nc" id="L310">    }</span>
+
+    private void limpiarMensaje() {
+<span class="nc" id="L313">        lblMensaje.setVisible(false);</span>
+<span class="nc" id="L314">        lblMensaje.setManaged(false);</span>
+<span class="nc" id="L315">    }</span>
+
+<span class="nc" id="L317">    private record OpcionPromotor(String etiqueta, Long id) {</span>
+        @Override
+        public String toString() {
+<span class="nc" id="L320">            return etiqueta;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EstadoFranja.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.modelo</a> &gt; <span class="el_source">EstadoFranja.java</span></div><h1>EstadoFranja.java</h1><pre class="source lang-java linenums">package com.feasthook.modelo;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public class EstadoFranja {
+
+    private Long id;
+    private Long localId;
+    private Instant franjaInicio;
+    private Integer nivelAforo;
+    private Integer colaMin;
+    private BigDecimal precioEntrada;
+    private BigDecimal precioCopa;
+    private double fiabilidad;
+    private double pesoTotal;
+    private int nReportes;
+    private Long simulacionId;
+
+<span class="nc" id="L20">    public EstadoFranja() {</span>
+<span class="nc" id="L21">    }</span>
+
+    public EstadoFranja(Long id, Long localId, Instant franjaInicio, Integer nivelAforo, Integer colaMin,
+                        BigDecimal precioEntrada, BigDecimal precioCopa, double fiabilidad,
+<span class="nc" id="L25">                        double pesoTotal, int nReportes, Long simulacionId) {</span>
+<span class="nc" id="L26">        this.id = id;</span>
+<span class="nc" id="L27">        this.localId = localId;</span>
+<span class="nc" id="L28">        this.franjaInicio = franjaInicio;</span>
+<span class="nc" id="L29">        this.nivelAforo = nivelAforo;</span>
+<span class="nc" id="L30">        this.colaMin = colaMin;</span>
+<span class="nc" id="L31">        this.precioEntrada = precioEntrada;</span>
+<span class="nc" id="L32">        this.precioCopa = precioCopa;</span>
+<span class="nc" id="L33">        this.fiabilidad = fiabilidad;</span>
+<span class="nc" id="L34">        this.pesoTotal = pesoTotal;</span>
+<span class="nc" id="L35">        this.nReportes = nReportes;</span>
+<span class="nc" id="L36">        this.simulacionId = simulacionId;</span>
+<span class="nc" id="L37">    }</span>
+
+    public Long getId() {
+<span class="nc" id="L40">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="nc" id="L44">        this.id = id;</span>
+<span class="nc" id="L45">    }</span>
+
+    public Long getLocalId() {
+<span class="nc" id="L48">        return localId;</span>
+    }
+
+    public void setLocalId(Long localId) {
+<span class="nc" id="L52">        this.localId = localId;</span>
+<span class="nc" id="L53">    }</span>
+
+    public Instant getFranjaInicio() {
+<span class="nc" id="L56">        return franjaInicio;</span>
+    }
+
+    public void setFranjaInicio(Instant franjaInicio) {
+<span class="nc" id="L60">        this.franjaInicio = franjaInicio;</span>
+<span class="nc" id="L61">    }</span>
+
+    public Integer getNivelAforo() {
+<span class="nc" id="L64">        return nivelAforo;</span>
+    }
+
+    public void setNivelAforo(Integer nivelAforo) {
+<span class="nc" id="L68">        this.nivelAforo = nivelAforo;</span>
+<span class="nc" id="L69">    }</span>
+
+    public Integer getColaMin() {
+<span class="nc" id="L72">        return colaMin;</span>
+    }
+
+    public void setColaMin(Integer colaMin) {
+<span class="nc" id="L76">        this.colaMin = colaMin;</span>
+<span class="nc" id="L77">    }</span>
+
+    public BigDecimal getPrecioEntrada() {
+<span class="nc" id="L80">        return precioEntrada;</span>
+    }
+
+    public void setPrecioEntrada(BigDecimal precioEntrada) {
+<span class="nc" id="L84">        this.precioEntrada = precioEntrada;</span>
+<span class="nc" id="L85">    }</span>
+
+    public BigDecimal getPrecioCopa() {
+<span class="nc" id="L88">        return precioCopa;</span>
+    }
+
+    public void setPrecioCopa(BigDecimal precioCopa) {
+<span class="nc" id="L92">        this.precioCopa = precioCopa;</span>
+<span class="nc" id="L93">    }</span>
+
+    public double getFiabilidad() {
+<span class="nc" id="L96">        return fiabilidad;</span>
+    }
+
+    public void setFiabilidad(double fiabilidad) {
+<span class="nc" id="L100">        this.fiabilidad = fiabilidad;</span>
+<span class="nc" id="L101">    }</span>
+
+    public double getPesoTotal() {
+<span class="nc" id="L104">        return pesoTotal;</span>
+    }
+
+    public void setPesoTotal(double pesoTotal) {
+<span class="nc" id="L108">        this.pesoTotal = pesoTotal;</span>
+<span class="nc" id="L109">    }</span>
+
+    public int getnReportes() {
+<span class="nc" id="L112">        return nReportes;</span>
+    }
+
+    public void setnReportes(int nReportes) {
+<span class="nc" id="L116">        this.nReportes = nReportes;</span>
+<span class="nc" id="L117">    }</span>
+
+    public Long getSimulacionId() {
+<span class="nc" id="L120">        return simulacionId;</span>
+    }
+
+    public void setSimulacionId(Long simulacionId) {
+<span class="nc" id="L124">        this.simulacionId = simulacionId;</span>
+<span class="nc" id="L125">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

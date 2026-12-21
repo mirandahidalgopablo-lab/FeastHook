@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TramoPrecioService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">TramoPrecioService.java</span></div><h1>TramoPrecioService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.OperacionNoPermitidaException;
+import com.feasthook.excepcion.SolapeTramoException;
+import com.feasthook.modelo.Horario;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.TramoPrecio;
+import com.feasthook.modelo.Usuario;
+import com.feasthook.persistencia.HorarioRepository;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.TramoPrecioRepository;
+
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Gestión de tramos de precio oficiales sin solapes y con comprobación
+ * de cobertura completa del horario de apertura (RN-05.2, RF-08, CL-05, CL-10, CL-18).
+ */
+public class TramoPrecioService {
+
+<span class="fc" id="L29">    private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern(&quot;HH:mm&quot;);</span>
+
+    private final LocalRepository localRepository;
+    private final HorarioRepository horarioRepository;
+    private final TramoPrecioRepository tramoPrecioRepository;
+
+    public TramoPrecioService(LocalRepository localRepository,
+                              HorarioRepository horarioRepository,
+<span class="fc" id="L37">                              TramoPrecioRepository tramoPrecioRepository) {</span>
+<span class="fc" id="L38">        this.localRepository = localRepository;</span>
+<span class="fc" id="L39">        this.horarioRepository = horarioRepository;</span>
+<span class="fc" id="L40">        this.tramoPrecioRepository = tramoPrecioRepository;</span>
+<span class="fc" id="L41">    }</span>
+
+    public TramoPrecio guardar(Usuario promotor, TramoPrecio nuevo) {
+<span class="fc" id="L44">        Local local = verificarPromotorDelLocal(promotor, nuevo.getLocalId());</span>
+
+<span class="pc bpc" id="L46" title="1 of 4 branches missed.">        if (nuevo.getPrecioEntrada() == null || nuevo.getPrecioEntrada().compareTo(BigDecimal.ZERO) &lt; 0) {</span>
+<span class="fc" id="L47">            throw new DatoInvalidoException(&quot;El precio de entrada debe ser mayor o igual que 0&quot;);</span>
+        }
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if (nuevo.getConsumicionesIncluidas() &lt; 0) {</span>
+<span class="nc" id="L50">            throw new DatoInvalidoException(&quot;Las consumiciones incluidas no pueden ser negativas&quot;);</span>
+        }
+        // CL-05: hora de fin igual a la de inicio se rechaza
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        if (nuevo.getInicio().equals(nuevo.getFin())) {</span>
+<span class="nc" id="L54">            throw new DatoInvalidoException(&quot;La hora de inicio y fin del tramo no pueden ser iguales&quot;);</span>
+        }
+
+<span class="fc" id="L57">        Horario horario = horarioRepository.buscarPorLocalYDia(local.getId(), nuevo.getDia())</span>
+<span class="pc" id="L58">                .orElseThrow(() -&gt; new DatoInvalidoException(</span>
+<span class="nc" id="L59">                        &quot;Primero define el horario de apertura del &quot; + nombreDia(nuevo.getDia())));</span>
+
+<span class="fc" id="L61">        int iniNuevo = minutosDesdeApertura(nuevo.getInicio(), horario.getApertura());</span>
+<span class="fc" id="L62">        int finNuevo = minutosDesdeAperturaFin(nuevo.getFin(), horario.getApertura());</span>
+<span class="fc" id="L63">        int finHorario = minutosDesdeAperturaFin(horario.getCierre(), horario.getApertura());</span>
+
+<span class="pc bpc" id="L65" title="1 of 4 branches missed.">        if (finNuevo &lt;= iniNuevo || finNuevo &gt; finHorario) {</span>
+<span class="fc" id="L66">            throw new DatoInvalidoException(&quot;El tramo debe estar dentro del horario del local (&quot;</span>
+<span class="fc" id="L67">                    + horario.getApertura().format(HORA_FMT) + &quot;–&quot; + horario.getCierre().format(HORA_FMT) + &quot;)&quot;);</span>
+        }
+
+        // RN-05.2 / CL-10: comprobar solapes con los demás tramos de ese día
+<span class="fc" id="L71">        List&lt;TramoPrecio&gt; existentes = tramoPrecioRepository.listarPorLocalYDia(local.getId(), nuevo.getDia());</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        for (TramoPrecio otro : existentes) {</span>
+<span class="pc bpc" id="L73" title="3 of 4 branches missed.">            if (nuevo.getId() != null &amp;&amp; nuevo.getId().equals(otro.getId())) {</span>
+<span class="nc" id="L74">                continue;</span>
+            }
+<span class="fc" id="L76">            int iniOtro = minutosDesdeApertura(otro.getInicio(), horario.getApertura());</span>
+<span class="fc" id="L77">            int finOtro = minutosDesdeAperturaFin(otro.getFin(), horario.getApertura());</span>
+<span class="pc bpc" id="L78" title="2 of 4 branches missed.">            if (iniNuevo &lt; finOtro &amp;&amp; iniOtro &lt; finNuevo) {</span>
+<span class="fc" id="L79">                throw new SolapeTramoException(&quot;El tramo se solapa con el tramo existente &quot;</span>
+<span class="fc" id="L80">                        + otro.getInicio().format(HORA_FMT) + &quot;–&quot; + otro.getFin().format(HORA_FMT));</span>
+            }
+<span class="nc" id="L82">        }</span>
+
+<span class="nc" id="L84">        return tramoPrecioRepository.guardar(nuevo);</span>
+    }
+
+    public void eliminar(Usuario promotor, long localId, long tramoId) {
+<span class="nc" id="L88">        verificarPromotorDelLocal(promotor, localId);</span>
+<span class="nc" id="L89">        tramoPrecioRepository.eliminar(tramoId);</span>
+<span class="nc" id="L90">    }</span>
+
+    public List&lt;TramoPrecio&gt; listarPorLocal(long localId) {
+<span class="nc" id="L93">        return tramoPrecioRepository.listarPorLocal(localId);</span>
+    }
+
+    /**
+     * Devuelve la lista de huecos sin cubrir en el horario de ese día (vacía si cubre el 100 %).
+     */
+    public List&lt;String&gt; detectarHuecos(long localId, DayOfWeek dia) {
+<span class="fc" id="L100">        var horarioOpt = horarioRepository.buscarPorLocalYDia(localId, dia);</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (horarioOpt.isEmpty()) {</span>
+<span class="nc" id="L102">            return List.of();</span>
+        }
+<span class="fc" id="L104">        Horario h = horarioOpt.get();</span>
+<span class="fc" id="L105">        int finHorario = minutosDesdeAperturaFin(h.getCierre(), h.getApertura());</span>
+
+<span class="fc" id="L107">        List&lt;TramoPrecio&gt; tramos = new ArrayList&lt;&gt;(tramoPrecioRepository.listarPorLocalYDia(localId, dia));</span>
+<span class="pc" id="L108">        tramos.sort(Comparator.comparingInt(t -&gt; minutosDesdeApertura(t.getInicio(), h.getApertura())));</span>
+
+<span class="fc" id="L110">        List&lt;String&gt; huecos = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L111">        int cursor = 0;</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        for (TramoPrecio t : tramos) {</span>
+<span class="fc" id="L113">            int ini = minutosDesdeApertura(t.getInicio(), h.getApertura());</span>
+<span class="fc" id="L114">            int fin = minutosDesdeAperturaFin(t.getFin(), h.getApertura());</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">            if (ini &gt; cursor) {</span>
+<span class="nc" id="L116">                huecos.add(formatearDesdeApertura(h.getApertura(), cursor) + &quot;–&quot;</span>
+<span class="nc" id="L117">                        + formatearDesdeApertura(h.getApertura(), ini));</span>
+            }
+<span class="fc" id="L119">            cursor = Math.max(cursor, fin);</span>
+<span class="fc" id="L120">        }</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        if (cursor &lt; finHorario) {</span>
+<span class="fc" id="L122">            huecos.add(formatearDesdeApertura(h.getApertura(), cursor) + &quot;–&quot; + h.getCierre().format(HORA_FMT));</span>
+        }
+<span class="fc" id="L124">        return huecos;</span>
+    }
+
+    public void validarCobertura(long localId, DayOfWeek dia) {
+<span class="fc" id="L128">        List&lt;String&gt; huecos = detectarHuecos(localId, dia);</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        if (!huecos.isEmpty()) {</span>
+<span class="fc" id="L130">            throw new DatoInvalidoException(&quot;Falta cubrir el horario completo. Huecos: &quot; + String.join(&quot;, &quot;, huecos));</span>
+        }
+<span class="nc" id="L132">    }</span>
+
+    protected Local verificarPromotorDelLocal(Usuario promotor, long localId) {
+<span class="pc bpc" id="L135" title="2 of 4 branches missed.">        if (promotor == null || promotor.getRol() != Rol.PROMOTOR) {</span>
+<span class="nc" id="L136">            throw new OperacionNoPermitidaException(&quot;Solo un promotor puede modificar precios oficiales&quot;);</span>
+        }
+<span class="fc" id="L138">        Local local = localRepository.buscarPorId(localId)</span>
+<span class="pc" id="L139">                .orElseThrow(() -&gt; new DatoInvalidoException(&quot;Local no encontrado&quot;));</span>
+        // CL-18: solo el promotor asignado al local puede editarlo
+<span class="pc bpc" id="L141" title="1 of 4 branches missed.">        if (local.getPromotorId() == null || !local.getPromotorId().equals(promotor.getId())) {</span>
+<span class="fc" id="L142">            throw new OperacionNoPermitidaException(&quot;No eres el promotor asignado a este local&quot;);</span>
+        }
+<span class="fc" id="L144">        return local;</span>
+    }
+
+    private static int minutosDesdeApertura(LocalTime hora, LocalTime apertura) {
+<span class="fc" id="L148">        int mHora = hora.getHour() * 60 + hora.getMinute();</span>
+<span class="fc" id="L149">        int mApertura = apertura.getHour() * 60 + apertura.getMinute();</span>
+<span class="fc" id="L150">        return (mHora - mApertura + 1440) % 1440;</span>
+    }
+
+    private static int minutosDesdeAperturaFin(LocalTime fin, LocalTime apertura) {
+<span class="fc" id="L154">        int m = minutosDesdeApertura(fin, apertura);</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">        return m == 0 ? 1440 : m;</span>
+    }
+
+    private static String formatearDesdeApertura(LocalTime apertura, int offsetMin) {
+<span class="fc" id="L159">        return apertura.plusMinutes(offsetMin).format(HORA_FMT);</span>
+    }
+
+    private static String nombreDia(DayOfWeek dia) {
+<span class="nc bnc" id="L163" title="All 7 branches missed.">        return switch (dia) {</span>
+<span class="nc" id="L164">            case MONDAY -&gt; &quot;lunes&quot;;</span>
+<span class="nc" id="L165">            case TUESDAY -&gt; &quot;martes&quot;;</span>
+<span class="nc" id="L166">            case WEDNESDAY -&gt; &quot;miércoles&quot;;</span>
+<span class="nc" id="L167">            case THURSDAY -&gt; &quot;jueves&quot;;</span>
+<span class="nc" id="L168">            case FRIDAY -&gt; &quot;viernes&quot;;</span>
+<span class="nc" id="L169">            case SATURDAY -&gt; &quot;sábado&quot;;</span>
+<span class="nc" id="L170">            case SUNDAY -&gt; &quot;domingo&quot;;</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

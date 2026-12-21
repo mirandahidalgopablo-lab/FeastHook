@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AlertasController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">AlertasController.java</span></div><h1>AlertasController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.modelo.Alerta;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Notificacion;
+import com.feasthook.modelo.TipoAlerta;
+import com.feasthook.modelo.Usuario;
+import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+/**
+ * Controlador de la pantalla P-07: campana de alertas de locales favoritos (RF-22).
+ */
+<span class="nc" id="L29">public class AlertasController {</span>
+
+<span class="nc" id="L31">    private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern(&quot;dd/MM HH:mm&quot;);</span>
+
+    @FXML private ListView&lt;Notificacion&gt; listaAlertas;
+    @FXML private Label lblEstado;
+
+    private AppContext contexto;
+    private Stage ventanaDialogo;
+    private Consumer&lt;Long&gt; alIrALocal;
+    private Runnable alActualizarContador;
+
+    public void configurar(AppContext contexto, Stage ventanaDialogo,
+                           Consumer&lt;Long&gt; alIrALocal, Runnable alActualizarContador) {
+<span class="nc" id="L43">        this.contexto = contexto;</span>
+<span class="nc" id="L44">        this.ventanaDialogo = ventanaDialogo;</span>
+<span class="nc" id="L45">        this.alIrALocal = alIrALocal;</span>
+<span class="nc" id="L46">        this.alActualizarContador = alActualizarContador;</span>
+
+<span class="nc" id="L48">        listaAlertas.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Notificacion n, boolean empty) {
+<span class="nc" id="L51">                super.updateItem(n, empty);</span>
+<span class="nc bnc" id="L52" title="All 4 branches missed.">                if (empty || n == null) {</span>
+<span class="nc" id="L53">                    setGraphic(null);</span>
+<span class="nc" id="L54">                    return;</span>
+                }
+<span class="nc" id="L56">                setGraphic(crearFila(n));</span>
+<span class="nc" id="L57">            }</span>
+        });
+
+<span class="nc" id="L60">        cargarNotificaciones();</span>
+<span class="nc" id="L61">    }</span>
+
+    private HBox crearFila(Notificacion n) {
+<span class="nc" id="L64">        Optional&lt;Alerta&gt; alertaOpt = contexto.getAlertaService().buscarAlerta(n.getAlertaId());</span>
+<span class="nc" id="L65">        String titulo = &quot;Alerta #&quot; + n.getAlertaId();</span>
+<span class="nc" id="L66">        String detalle = &quot;&quot;;</span>
+<span class="nc" id="L67">        Long localId = null;</span>
+
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        if (alertaOpt.isPresent()) {</span>
+<span class="nc" id="L70">            Alerta a = alertaOpt.get();</span>
+<span class="nc" id="L71">            localId = a.getLocalId();</span>
+<span class="nc" id="L72">            String nombreLocal = contexto.getLocalService().buscarPorId(a.getLocalId())</span>
+<span class="nc" id="L73">                    .map(Local::getNombre)</span>
+<span class="nc" id="L74">                    .orElse(&quot;Local #&quot; + a.getLocalId());</span>
+
+<span class="nc bnc" id="L76" title="All 2 branches missed.">            String tipoTexto = a.getTipo() == TipoAlerta.DISCREPANCIA_PRECIO</span>
+<span class="nc" id="L77">                    ? &quot;Precio distinto al publicado en &quot; + nombreLocal</span>
+<span class="nc" id="L78">                    : &quot;Local vacío en &quot; + nombreLocal;</span>
+<span class="nc bnc" id="L79" title="All 2 branches missed.">            titulo = (n.isLeida() ? &quot;&quot; : &quot;● [Nueva] &quot;) + tipoTexto;</span>
+<span class="nc bnc" id="L80" title="All 2 branches missed.">            String estadoAlerta = a.estaActiva() ? &quot;Activa&quot; : &quot;Cerrada&quot;;</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">            String valor = a.getValorDetectado() != null ? a.getValorDetectado() + &quot; · &quot; : &quot;&quot;;</span>
+<span class="nc" id="L82">            detalle = valor + estadoAlerta + &quot; · &quot; + FECHA_FMT.format(n.getFecha().atZone(ZoneId.systemDefault()));</span>
+        }
+
+<span class="nc" id="L85">        Label lblTit = new Label(titulo);</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">        lblTit.getStyleClass().add(n.isLeida() ? &quot;subtitulo&quot; : &quot;etiqueta-campo&quot;);</span>
+<span class="nc" id="L87">        lblTit.setWrapText(true);</span>
+
+<span class="nc" id="L89">        Label lblDet = new Label(detalle);</span>
+<span class="nc" id="L90">        lblDet.getStyleClass().add(&quot;subtitulo&quot;);</span>
+<span class="nc" id="L91">        lblDet.setWrapText(true);</span>
+
+<span class="nc" id="L93">        VBox info = new VBox(3, lblTit, lblDet);</span>
+<span class="nc" id="L94">        HBox.setHgrow(info, Priority.ALWAYS);</span>
+
+<span class="nc" id="L96">        Button btnLeida = new Button(&quot;Leída&quot;);</span>
+<span class="nc" id="L97">        btnLeida.getStyleClass().add(&quot;boton-secundario&quot;);</span>
+<span class="nc" id="L98">        btnLeida.setDisable(n.isLeida());</span>
+<span class="nc" id="L99">        btnLeida.setOnAction(e -&gt; {</span>
+<span class="nc" id="L100">            contexto.getAlertaService().marcarLeida(n.getId());</span>
+<span class="nc" id="L101">            cargarNotificaciones();</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">            if (alActualizarContador != null) {</span>
+<span class="nc" id="L103">                alActualizarContador.run();</span>
+            }
+<span class="nc" id="L105">        });</span>
+
+<span class="nc" id="L107">        Button btnIr = new Button(&quot;Ir al local&quot;);</span>
+<span class="nc" id="L108">        btnIr.getStyleClass().add(&quot;boton-primario&quot;);</span>
+<span class="nc" id="L109">        Long idDestino = localId;</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">        btnIr.setDisable(idDestino == null);</span>
+<span class="nc" id="L111">        btnIr.setOnAction(e -&gt; {</span>
+<span class="nc bnc" id="L112" title="All 2 branches missed.">            if (!n.isLeida()) {</span>
+<span class="nc" id="L113">                contexto.getAlertaService().marcarLeida(n.getId());</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">                if (alActualizarContador != null) {</span>
+<span class="nc" id="L115">                    alActualizarContador.run();</span>
+                }
+            }
+<span class="nc" id="L118">            ventanaDialogo.close();</span>
+<span class="nc bnc" id="L119" title="All 4 branches missed.">            if (idDestino != null &amp;&amp; alIrALocal != null) {</span>
+<span class="nc" id="L120">                alIrALocal.accept(idDestino);</span>
+            }
+<span class="nc" id="L122">        });</span>
+
+<span class="nc" id="L124">        HBox fila = new HBox(8, info, btnLeida, btnIr);</span>
+<span class="nc" id="L125">        fila.setAlignment(Pos.CENTER_LEFT);</span>
+<span class="nc" id="L126">        return fila;</span>
+    }
+
+    private void cargarNotificaciones() {
+<span class="nc" id="L130">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">        if (u == null) {</span>
+<span class="nc" id="L132">            return;</span>
+        }
+<span class="nc" id="L134">        List&lt;Notificacion&gt; lista = contexto.getAlertaService().listarNotificaciones(u.getId());</span>
+<span class="nc" id="L135">        listaAlertas.getItems().setAll(lista);</span>
+<span class="nc" id="L136">        boolean vacia = lista.isEmpty();</span>
+<span class="nc" id="L137">        lblEstado.setText(&quot;No tienes notificaciones todavía. Marca locales como favoritos para recibir alertas.&quot;);</span>
+<span class="nc" id="L138">        lblEstado.setVisible(vacia);</span>
+<span class="nc" id="L139">        lblEstado.setManaged(vacia);</span>
+<span class="nc" id="L140">    }</span>
+
+    @FXML
+    private void alCerrar() {
+<span class="nc" id="L144">        ventanaDialogo.close();</span>
+<span class="nc" id="L145">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

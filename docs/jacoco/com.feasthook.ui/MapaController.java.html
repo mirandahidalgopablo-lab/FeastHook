@@ -1,0 +1,444 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MapaController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.ui</a> &gt; <span class="el_source">MapaController.java</span></div><h1>MapaController.java</h1><pre class="source lang-java linenums">package com.feasthook.ui;
+
+import com.feasthook.app.AppContext;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.NivelAforo;
+import com.feasthook.modelo.Rol;
+import com.feasthook.modelo.TipoLocal;
+import com.feasthook.modelo.Usuario;
+import com.feasthook.util.EstadoLocalCambiado;
+import com.google.gson.Gson;
+import javafx.application.Platform;
+import javafx.concurrent.Worker;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.web.WebEngine;
+import javafx.scene.web.WebView;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import netscape.javascript.JSObject;
+
+import java.io.IOException;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+/**
+ * Controlador de la pantalla principal P-02 (mapa Leaflet de Sevilla y filtros RF-11).
+ */
+<span class="nc" id="L49">public class MapaController implements Navegador.ControladorVista {</span>
+
+    @FXML private BorderPane contenedorPrincipal;
+    @FXML private Label lblUsuario;
+    @FXML private ComboBox&lt;OpcionTipo&gt; comboTipo;
+    @FXML private CheckBox chkAbiertoAhora;
+    @FXML private Button btnLista;
+    @FXML private ToggleButton btnModoPrueba;
+    @FXML private Label lblPrecision;
+    @FXML private Spinner&lt;Integer&gt; spinnerPrecision;
+    @FXML private Button btnFijarUbicacion;
+    @FXML private Button btnCampana;
+    @FXML private Button btnMiActividad;
+    @FXML private Button btnVolverPanel;
+    @FXML private Button btnSesion;
+    @FXML private VBox panelLista;
+    @FXML private ListView&lt;Local&gt; listaLocales;
+    @FXML private WebView webViewMapa;
+
+<span class="nc" id="L68">    private final Gson gson = new Gson();</span>
+    private AppContext contexto;
+    private Navegador navegador;
+    private WebEngine motorWeb;
+    private boolean mapaListo;
+    private boolean seleccionandoUbicacion;
+    private Long localAbiertoId;
+    private Consumer&lt;EstadoLocalCambiado&gt; oyenteEstado;
+    // Referencia fuerte al puente para que el recolector de basura no lo elimine
+    private PuenteJs puenteJs;
+
+    @Override
+    public void inicializar(AppContext contexto, Navegador navegador) {
+<span class="nc" id="L81">        this.contexto = contexto;</span>
+<span class="nc" id="L82">        this.navegador = navegador;</span>
+
+<span class="nc" id="L84">        configurarBarraSuperior();</span>
+<span class="nc" id="L85">        configurarFiltrosYLista();</span>
+<span class="nc" id="L86">        inicializarMapa();</span>
+<span class="nc" id="L87">        suscribirEventos();</span>
+<span class="nc" id="L88">    }</span>
+
+    private void suscribirEventos() {
+<span class="nc" id="L91">        oyenteEstado = evento -&gt; Platform.runLater(() -&gt; {</span>
+<span class="nc" id="L92">            aplicarFiltros();</span>
+<span class="nc" id="L93">            actualizarCampana();</span>
+<span class="nc bnc" id="L94" title="All 4 branches missed.">            if (localAbiertoId != null &amp;&amp; localAbiertoId.equals(evento.localId())) {</span>
+<span class="nc" id="L95">                abrirFichaLocal(evento.localId());</span>
+            }
+<span class="nc" id="L97">        });</span>
+<span class="nc" id="L98">        contexto.getEventBus().suscribir(EstadoLocalCambiado.class, oyenteEstado);</span>
+<span class="nc" id="L99">    }</span>
+
+    private void configurarBarraSuperior() {
+<span class="nc" id="L102">        int precisionInicial = (int) Math.round(contexto.getSesionActual().getPrecisionMetros());</span>
+<span class="nc" id="L103">        spinnerPrecision.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 100, precisionInicial, 5));</span>
+<span class="nc" id="L104">        spinnerPrecision.setEditable(true);</span>
+<span class="nc" id="L105">        spinnerPrecision.valueProperty().addListener((obs, a, nueva) -&gt; {</span>
+<span class="nc" id="L106">            Coordenada actual = contexto.getSesionActual().getUbicacionSimulada();</span>
+<span class="nc bnc" id="L107" title="All 4 branches missed.">            if (actual != null &amp;&amp; nueva != null) {</span>
+<span class="nc" id="L108">                contexto.getSesionActual().establecerUbicacion(actual, nueva);</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">                if (mapaListo) {</span>
+<span class="nc" id="L110">                    pintarUbicacionEnMapa(actual, nueva);</span>
+                }
+            }
+<span class="nc" id="L113">        });</span>
+<span class="nc" id="L114">        btnModoPrueba.setSelected(contexto.getSesionActual().isModoPrueba());</span>
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        if (contexto.getSesionActual().getUbicacionSimulada() != null) {</span>
+<span class="nc" id="L116">            btnFijarUbicacion.setText(&quot;Ubicación fijada (±&quot; + precisionInicial + &quot; m)&quot;);</span>
+        }
+
+<span class="nc" id="L119">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        if (u == null) {</span>
+<span class="nc" id="L121">            lblUsuario.setText(&quot;Modo invitado&quot;);</span>
+<span class="nc" id="L122">            btnSesion.setText(&quot;Iniciar sesión&quot;);</span>
+<span class="nc" id="L123">            ocultarControlesUbicacion();</span>
+<span class="nc" id="L124">            btnCampana.setVisible(false);</span>
+<span class="nc" id="L125">            btnCampana.setManaged(false);</span>
+<span class="nc" id="L126">            btnMiActividad.setVisible(false);</span>
+<span class="nc" id="L127">            btnMiActividad.setManaged(false);</span>
+<span class="nc" id="L128">            return;</span>
+        }
+<span class="nc" id="L130">        u = contexto.getReputacionService().recargarUsuario(u.getId()).orElse(u);</span>
+<span class="nc" id="L131">        contexto.getSesionActual().iniciar(u);</span>
+<span class="nc" id="L132">        lblUsuario.setText(u.getAlias() + &quot; · Reputación &quot; + u.getReputacion().valor());</span>
+<span class="nc" id="L133">        btnSesion.setText(&quot;Cerrar sesión&quot;);</span>
+<span class="nc bnc" id="L134" title="All 2 branches missed.">        if (u.getRol() == Rol.PROMOTOR) {</span>
+<span class="nc" id="L135">            ocultarControlesUbicacion();</span>
+<span class="nc" id="L136">            btnCampana.setVisible(false);</span>
+<span class="nc" id="L137">            btnCampana.setManaged(false);</span>
+<span class="nc" id="L138">            btnMiActividad.setVisible(false);</span>
+<span class="nc" id="L139">            btnMiActividad.setManaged(false);</span>
+        } else {
+<span class="nc" id="L141">            actualizarCampana();</span>
+        }
+<span class="nc bnc" id="L143" title="All 4 branches missed.">        if (u.getRol() == Rol.PROMOTOR || u.getRol() == Rol.ADMIN) {</span>
+<span class="nc" id="L144">            btnVolverPanel.setVisible(true);</span>
+<span class="nc" id="L145">            btnVolverPanel.setManaged(true);</span>
+        }
+<span class="nc" id="L147">    }</span>
+
+    private void actualizarCampana() {
+<span class="nc" id="L150">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc bnc" id="L151" title="All 4 branches missed.">        if (u == null || u.getRol() == Rol.PROMOTOR) {</span>
+<span class="nc" id="L152">            return;</span>
+        }
+<span class="nc" id="L154">        int noLeidas = contexto.getAlertaService().contarNoLeidas(u.getId());</span>
+<span class="nc" id="L155">        btnCampana.setText(&quot;🔔 &quot; + noLeidas);</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">        btnCampana.getStyleClass().setAll(noLeidas &gt; 0 ? &quot;boton-primario&quot; : &quot;boton-secundario&quot;);</span>
+<span class="nc" id="L157">    }</span>
+
+    private void ocultarControlesUbicacion() {
+<span class="nc" id="L160">        lblPrecision.setVisible(false);</span>
+<span class="nc" id="L161">        lblPrecision.setManaged(false);</span>
+<span class="nc" id="L162">        spinnerPrecision.setVisible(false);</span>
+<span class="nc" id="L163">        spinnerPrecision.setManaged(false);</span>
+<span class="nc" id="L164">        btnFijarUbicacion.setVisible(false);</span>
+<span class="nc" id="L165">        btnFijarUbicacion.setManaged(false);</span>
+<span class="nc" id="L166">    }</span>
+
+    private void configurarFiltrosYLista() {
+<span class="nc" id="L169">        comboTipo.getItems().add(new OpcionTipo(&quot;Todos los tipos&quot;, null));</span>
+<span class="nc bnc" id="L170" title="All 2 branches missed.">        for (TipoLocal tipo : TipoLocal.values()) {</span>
+<span class="nc" id="L171">            comboTipo.getItems().add(new OpcionTipo(tipo.getEtiqueta(), tipo));</span>
+        }
+<span class="nc" id="L173">        comboTipo.getSelectionModel().selectFirst();</span>
+
+        // CL-31: lista alternativa de locales utilizable aunque el mapa no tenga conexión
+<span class="nc" id="L176">        listaLocales.setCellFactory(lv -&gt; new ListCell&lt;&gt;() {</span>
+            @Override
+            protected void updateItem(Local item, boolean empty) {
+<span class="nc" id="L179">                super.updateItem(item, empty);</span>
+<span class="nc bnc" id="L180" title="All 4 branches missed.">                if (empty || item == null) {</span>
+<span class="nc" id="L181">                    setText(null);</span>
+                } else {
+<span class="nc" id="L183">                    setText(item.getNombre() + &quot; (&quot; + item.getTipo().getEtiqueta() + &quot;)&quot;);</span>
+                }
+<span class="nc" id="L185">            }</span>
+        });
+<span class="nc" id="L187">        listaLocales.setOnMouseClicked(ev -&gt; {</span>
+<span class="nc" id="L188">            Local seleccionado = listaLocales.getSelectionModel().getSelectedItem();</span>
+<span class="nc bnc" id="L189" title="All 2 branches missed.">            if (seleccionado != null) {</span>
+<span class="nc" id="L190">                abrirFichaLocal(seleccionado.getId());</span>
+            }
+<span class="nc" id="L192">        });</span>
+<span class="nc" id="L193">    }</span>
+
+    private void inicializarMapa() {
+<span class="nc" id="L196">        motorWeb = webViewMapa.getEngine();</span>
+<span class="nc" id="L197">        puenteJs = new PuenteJs();</span>
+<span class="nc" id="L198">        motorWeb.getLoadWorker().stateProperty().addListener((obs, anterior, estado) -&gt; {</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">            if (estado == Worker.State.SUCCEEDED) {</span>
+<span class="nc" id="L200">                JSObject ventanaJs = (JSObject) motorWeb.executeScript(&quot;window&quot;);</span>
+<span class="nc" id="L201">                ventanaJs.setMember(&quot;java&quot;, puenteJs);</span>
+<span class="nc" id="L202">                mapaListo = true;</span>
+<span class="nc" id="L203">                aplicarFiltros();</span>
+<span class="nc" id="L204">                Coordenada previa = contexto.getSesionActual().getUbicacionSimulada();</span>
+<span class="nc bnc" id="L205" title="All 2 branches missed.">                if (previa != null) {</span>
+<span class="nc" id="L206">                    pintarUbicacionEnMapa(previa, contexto.getSesionActual().getPrecisionMetros());</span>
+                }
+            }
+<span class="nc" id="L209">        });</span>
+<span class="nc" id="L210">        String urlMapa = Objects.requireNonNull(</span>
+<span class="nc" id="L211">                getClass().getResource(&quot;/mapa/mapa.html&quot;),</span>
+<span class="nc" id="L212">                &quot;No se encuentra /mapa/mapa.html&quot;).toExternalForm();</span>
+<span class="nc" id="L213">        motorWeb.load(urlMapa);</span>
+<span class="nc" id="L214">    }</span>
+
+    @FXML
+    protected void aplicarFiltros() {
+<span class="nc" id="L218">        OpcionTipo opcion = comboTipo.getValue();</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">        TipoLocal tipo = opcion != null ? opcion.tipo() : null;</span>
+<span class="nc" id="L220">        boolean soloAbiertos = chkAbiertoAhora.isSelected();</span>
+
+<span class="nc bnc" id="L222" title="All 2 branches missed.">        ZonedDateTime ahora = contexto.getSimuladorNoche().isEnEjecucion()</span>
+<span class="nc bnc" id="L223" title="All 2 branches missed.">                &amp;&amp; contexto.getSimuladorNoche().getRelojActivo() != null</span>
+<span class="nc" id="L224">                ? contexto.getSimuladorNoche().getRelojActivo().ahoraZoned()</span>
+<span class="nc" id="L225">                : ZonedDateTime.now(contexto.getReloj());</span>
+<span class="nc" id="L226">        List&lt;Local&gt; filtrados = contexto.getLocalService().filtrar(tipo, soloAbiertos, ahora);</span>
+<span class="nc" id="L227">        listaLocales.getItems().setAll(filtrados);</span>
+
+<span class="nc bnc" id="L229" title="All 2 branches missed.">        if (mapaListo) {</span>
+<span class="nc" id="L230">            pintarLocales(filtrados, ahora);</span>
+        }
+<span class="nc" id="L232">    }</span>
+
+    @FXML
+    private void alAlternarModoPrueba() {
+<span class="nc" id="L236">        boolean activo = btnModoPrueba.isSelected();</span>
+<span class="nc" id="L237">        contexto.setModoPrueba(activo);</span>
+<span class="nc bnc" id="L238" title="All 4 branches missed.">        if (activo &amp;&amp; contexto.getSesionActual().getUbicacionSimulada() == null) {</span>
+<span class="nc bnc" id="L239" title="All 2 branches missed.">            double precision = spinnerPrecision.getValue() != null ? spinnerPrecision.getValue() : 15.0;</span>
+<span class="nc" id="L240">            Coordenada defecto = new Coordenada(37.3992, -5.9936);</span>
+<span class="nc" id="L241">            contexto.getSesionActual().establecerUbicacion(defecto, precision);</span>
+<span class="nc" id="L242">            btnFijarUbicacion.setText(&quot;Ubicación fijada (±&quot; + (int) precision + &quot; m)&quot;);</span>
+<span class="nc bnc" id="L243" title="All 2 branches missed.">            if (mapaListo) {</span>
+<span class="nc" id="L244">                pintarUbicacionEnMapa(defecto, precision);</span>
+            }
+        }
+<span class="nc" id="L247">        aplicarFiltros();</span>
+<span class="nc bnc" id="L248" title="All 2 branches missed.">        if (localAbiertoId != null) {</span>
+<span class="nc" id="L249">            abrirFichaLocal(localAbiertoId);</span>
+        }
+<span class="nc" id="L251">    }</span>
+
+    @FXML
+    private void alAlternarLista() {
+<span class="nc bnc" id="L255" title="All 2 branches missed.">        boolean mostrar = !panelLista.isVisible();</span>
+<span class="nc" id="L256">        panelLista.setVisible(mostrar);</span>
+<span class="nc" id="L257">        panelLista.setManaged(mostrar);</span>
+<span class="nc" id="L258">    }</span>
+
+    @FXML
+    private void alFijarUbicacion() {
+<span class="nc bnc" id="L262" title="All 2 branches missed.">        if (!mapaListo) {</span>
+<span class="nc" id="L263">            return;</span>
+        }
+<span class="nc bnc" id="L265" title="All 2 branches missed.">        seleccionandoUbicacion = !seleccionandoUbicacion;</span>
+<span class="nc bnc" id="L266" title="All 2 branches missed.">        btnFijarUbicacion.setText(seleccionandoUbicacion ? &quot;Pincha en el mapa...&quot; : &quot;Fijar mi ubicación&quot;);</span>
+<span class="nc" id="L267">        motorWeb.executeScript(&quot;activarModoUbicacion(&quot; + seleccionandoUbicacion + &quot;);&quot;);</span>
+<span class="nc" id="L268">    }</span>
+
+    // RF-15 / RNF-02: la ubicación simulada se guarda solo en SesionActual, nunca en BD
+    protected void guardarUbicacionSimulada(double latitud, double longitud) {
+<span class="nc" id="L272">        seleccionandoUbicacion = false;</span>
+<span class="nc bnc" id="L273" title="All 2 branches missed.">        double precision = spinnerPrecision.getValue() != null ? spinnerPrecision.getValue() : 20.0;</span>
+<span class="nc" id="L274">        Coordenada coord = new Coordenada(latitud, longitud);</span>
+<span class="nc" id="L275">        contexto.getSesionActual().establecerUbicacion(coord, precision);</span>
+<span class="nc" id="L276">        btnFijarUbicacion.setText(&quot;Ubicación fijada (±&quot; + (int) precision + &quot; m)&quot;);</span>
+<span class="nc bnc" id="L277" title="All 2 branches missed.">        if (mapaListo) {</span>
+<span class="nc" id="L278">            pintarUbicacionEnMapa(coord, precision);</span>
+        }
+<span class="nc" id="L280">    }</span>
+
+    private void pintarUbicacionEnMapa(Coordenada coord, double precision) {
+<span class="nc" id="L283">        motorWeb.executeScript(String.format(java.util.Locale.US,</span>
+<span class="nc" id="L284">                &quot;pintarUbicacionUsuario(%f, %f, %f);&quot;, coord.latitud(), coord.longitud(), precision));</span>
+<span class="nc" id="L285">    }</span>
+
+    protected void abrirFichaLocal(long localId) {
+<span class="nc" id="L288">        Optional&lt;Local&gt; localOpt = contexto.getLocalService().buscarPorId(localId);</span>
+        // CL-13: si el local fue desactivado, se informa y se refresca el mapa
+<span class="nc bnc" id="L290" title="All 4 branches missed.">        if (localOpt.isEmpty() || !localOpt.get().isActivo()) {</span>
+<span class="nc" id="L291">            contenedorPrincipal.setRight(null);</span>
+<span class="nc" id="L292">            Alert alerta = new Alert(Alert.AlertType.INFORMATION, &quot;Este local ya no está disponible.&quot;);</span>
+<span class="nc" id="L293">            alerta.setHeaderText(null);</span>
+<span class="nc" id="L294">            alerta.showAndWait();</span>
+<span class="nc" id="L295">            aplicarFiltros();</span>
+<span class="nc" id="L296">            return;</span>
+        }
+        try {
+<span class="nc" id="L299">            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(</span>
+<span class="nc" id="L300">                    getClass().getResource(&quot;/fxml/ficha.fxml&quot;), &quot;No se encuentra /fxml/ficha.fxml&quot;));</span>
+<span class="nc" id="L301">            Node panel = loader.load();</span>
+<span class="nc" id="L302">            FichaLocalController fichaCtrl = loader.getController();</span>
+<span class="nc" id="L303">            localAbiertoId = localId;</span>
+<span class="nc" id="L304">            fichaCtrl.cargar(contexto, navegador, localOpt.get(), () -&gt; {</span>
+<span class="nc" id="L305">                localAbiertoId = null;</span>
+<span class="nc" id="L306">                contenedorPrincipal.setRight(null);</span>
+<span class="nc" id="L307">            });</span>
+<span class="nc" id="L308">            contenedorPrincipal.setRight(panel);</span>
+<span class="nc" id="L309">        } catch (IOException e) {</span>
+<span class="nc" id="L310">            throw new IllegalStateException(&quot;No se pudo abrir la ficha del local&quot;, e);</span>
+<span class="nc" id="L311">        }</span>
+<span class="nc" id="L312">    }</span>
+
+<span class="nc" id="L314">    public class PuenteJs {</span>
+        public void abrirFicha(long localId) {
+<span class="nc" id="L316">            Platform.runLater(() -&gt; abrirFichaLocal(localId));</span>
+<span class="nc" id="L317">        }</span>
+
+        public void fijarUbicacion(double latitud, double longitud) {
+<span class="nc" id="L320">            Platform.runLater(() -&gt; guardarUbicacionSimulada(latitud, longitud));</span>
+<span class="nc" id="L321">        }</span>
+    }
+
+    protected void pintarLocales(List&lt;Local&gt; locales, ZonedDateTime ahora) {
+<span class="nc" id="L325">        List&lt;MarcadorLocalDto&gt; dtos = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L326" title="All 2 branches missed.">        for (Local local : locales) {</span>
+<span class="nc" id="L327">            boolean abierto = contexto.getLocalService().estaAbierto(local, ahora);</span>
+            String texto;
+            String icono;
+            String color;
+<span class="nc bnc" id="L331" title="All 2 branches missed.">            if (!abierto) {</span>
+<span class="nc" id="L332">                texto = &quot;Cerrado&quot;;</span>
+<span class="nc" id="L333">                icono = &quot;✕&quot;;</span>
+<span class="nc" id="L334">                color = &quot;#475569&quot;;</span>
+            } else {
+<span class="nc bnc" id="L336" title="All 2 branches missed.">                EstadoLocal estado = contexto.getSimuladorNoche().isEnEjecucion()</span>
+<span class="nc" id="L337">                        ? contexto.getSimuladorNoche().getEstadosEnVivo()</span>
+<span class="nc" id="L338">                                .getOrDefault(local.getId(), EstadoLocal.sinDatos(0, 0))</span>
+<span class="nc" id="L339">                        : contexto.getReporteService().calcularEstadoActual(local.getId());</span>
+<span class="nc bnc" id="L340" title="All 2 branches missed.">                if (!estado.suficiente()) {</span>
+<span class="nc" id="L341">                    texto = &quot;Sin datos&quot;;</span>
+<span class="nc" id="L342">                    icono = &quot;?&quot;;</span>
+<span class="nc" id="L343">                    color = &quot;#64748b&quot;;</span>
+<span class="nc bnc" id="L344" title="All 2 branches missed.">                } else if (estado.nivelAforo() == null) {</span>
+<span class="nc" id="L345">                    texto = &quot;Con datos&quot;;</span>
+<span class="nc" id="L346">                    icono = &quot;i&quot;;</span>
+<span class="nc" id="L347">                    color = &quot;#3b82f6&quot;;</span>
+                } else {
+<span class="nc" id="L349">                    NivelAforo nivel = NivelAforo.desdeNivel(estado.nivelAforo());</span>
+<span class="nc" id="L350">                    texto = nivel.textoMarcador();</span>
+<span class="nc" id="L351">                    icono = nivel.getIcono();</span>
+<span class="nc" id="L352">                    color = nivel.getColorHex();</span>
+                }
+            }
+<span class="nc" id="L355">            dtos.add(new MarcadorLocalDto(</span>
+<span class="nc" id="L356">                    local.getId(),</span>
+<span class="nc" id="L357">                    local.getNombre(),</span>
+<span class="nc bnc" id="L358" title="All 2 branches missed.">                    local.getTipo().getEtiqueta(),</span>
+                    abierto,
+                    texto,
+                    color,
+                    icono,
+                    !abierto,
+<span class="nc" id="L364">                    local.getUbicacion().latitud(),</span>
+<span class="nc" id="L365">                    local.getUbicacion().longitud()</span>
+            ));
+<span class="nc" id="L367">        }</span>
+<span class="nc" id="L368">        String json = gson.toJson(dtos);</span>
+<span class="nc" id="L369">        motorWeb.executeScript(&quot;pintarLocales(&quot; + json + &quot;);&quot;);</span>
+<span class="nc" id="L370">    }</span>
+
+    @FXML
+    private void alAbrirAlertas() {
+        try {
+<span class="nc" id="L375">            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(</span>
+<span class="nc" id="L376">                    getClass().getResource(&quot;/fxml/alertas.fxml&quot;), &quot;No se encuentra /fxml/alertas.fxml&quot;));</span>
+<span class="nc" id="L377">            Parent raiz = loader.load();</span>
+
+<span class="nc" id="L379">            Stage dialogo = new Stage();</span>
+<span class="nc" id="L380">            dialogo.initModality(Modality.APPLICATION_MODAL);</span>
+<span class="nc" id="L381">            dialogo.initOwner(btnCampana.getScene().getWindow());</span>
+<span class="nc" id="L382">            dialogo.setTitle(&quot;Alertas de favoritos&quot;);</span>
+
+<span class="nc" id="L384">            AlertasController ctrl = loader.getController();</span>
+<span class="nc" id="L385">            ctrl.configurar(contexto, dialogo, this::abrirFichaLocal, this::actualizarCampana);</span>
+
+<span class="nc" id="L387">            Scene escena = new Scene(raiz);</span>
+<span class="nc" id="L388">            escena.getStylesheets().add(Objects.requireNonNull(</span>
+<span class="nc" id="L389">                    getClass().getResource(&quot;/css/oscuro.css&quot;)).toExternalForm());</span>
+<span class="nc" id="L390">            dialogo.setScene(escena);</span>
+<span class="nc" id="L391">            dialogo.showAndWait();</span>
+<span class="nc" id="L392">        } catch (IOException e) {</span>
+<span class="nc" id="L393">            throw new IllegalStateException(&quot;No se pudo abrir la ventana de alertas&quot;, e);</span>
+<span class="nc" id="L394">        }</span>
+<span class="nc" id="L395">    }</span>
+
+    @FXML
+    private void alIrAMiActividad() {
+<span class="nc" id="L399">        desuscribirEventos();</span>
+<span class="nc" id="L400">        navegador.irAMiActividad();</span>
+<span class="nc" id="L401">    }</span>
+
+    @FXML
+    private void alVolverPanel() {
+<span class="nc" id="L405">        desuscribirEventos();</span>
+<span class="nc" id="L406">        Usuario u = contexto.getSesionActual().getUsuario();</span>
+<span class="nc" id="L407">        navegador.irSegunRol(u);</span>
+<span class="nc" id="L408">    }</span>
+
+    @FXML
+    private void alCerrarSesion() {
+<span class="nc" id="L412">        desuscribirEventos();</span>
+<span class="nc" id="L413">        contexto.setModoPrueba(false);</span>
+<span class="nc" id="L414">        contexto.getAuthService().cerrarSesion();</span>
+<span class="nc" id="L415">        navegador.irALogin();</span>
+<span class="nc" id="L416">    }</span>
+
+    private void desuscribirEventos() {
+<span class="nc bnc" id="L419" title="All 2 branches missed.">        if (oyenteEstado != null) {</span>
+<span class="nc" id="L420">            contexto.getEventBus().desuscribir(EstadoLocalCambiado.class, oyenteEstado);</span>
+        }
+<span class="nc" id="L422">    }</span>
+
+<span class="nc" id="L424">    private record OpcionTipo(String etiqueta, TipoLocal tipo) {</span>
+        @Override
+        public String toString() {
+<span class="nc" id="L427">            return etiqueta;</span>
+        }
+    }
+
+<span class="nc" id="L431">    private record MarcadorLocalDto(</span>
+            long id,
+            String nombre,
+            String tipo,
+            boolean abierto,
+            String estadoTexto,
+            String estadoColor,
+            String estadoIcono,
+            boolean tachado,
+            double latitud,
+            double longitud) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

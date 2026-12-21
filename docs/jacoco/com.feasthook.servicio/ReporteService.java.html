@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReporteService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">ReporteService.java</span></div><h1>ReporteService.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.excepcion.DatoInvalidoException;
+import com.feasthook.excepcion.IntervaloMinimoException;
+import com.feasthook.excepcion.LocalCerradoException;
+import com.feasthook.modelo.Coordenada;
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.EstadoReporte;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.Reputacion;
+import com.feasthook.modelo.Usuario;
+import com.feasthook.persistencia.LocalRepository;
+import com.feasthook.persistencia.ReporteRepository;
+import com.feasthook.persistencia.UsuarioRepository;
+import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.util.EstadoLocalCambiado;
+import com.feasthook.util.EventBus;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Emisión de reportes con todas las validaciones de RN-01, detección RN-03
+ * y cálculo del estado actual del local (CU-05, RF-14, RF-17).
+ */
+public class ReporteService {
+
+<span class="fc" id="L41">    private static final BigDecimal PRECIO_MAX = new BigDecimal(&quot;100&quot;);</span>
+    private static final int COLA_MAX_MIN = 240;
+
+    private final ReporteRepository reporteRepository;
+    private final LocalRepository localRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final GeocercaService geocercaService;
+    private final HorarioService horarioService;
+    private final ConsensoService consensoService;
+    private final ReputacionService reputacionService;
+    private final AlertaService alertaService;
+    private final TransactionManager transactionManager;
+    private final EventBus eventBus;
+    private final Clock reloj;
+    private final int intervaloMin;
+    private final int tMaxMin;
+    private final int corroboracionMin;
+    private final int corroboracionUsuarios;
+<span class="fc" id="L59">    private BooleanSupplier modoPrueba = () -&gt; false;</span>
+
+    public ReporteService(ReporteRepository reporteRepository,
+                          LocalRepository localRepository,
+                          UsuarioRepository usuarioRepository,
+                          GeocercaService geocercaService,
+                          HorarioService horarioService,
+                          ConsensoService consensoService,
+                          ReputacionService reputacionService,
+                          AlertaService alertaService,
+                          TransactionManager transactionManager,
+                          EventBus eventBus,
+                          Configuracion config,
+<span class="fc" id="L72">                          Clock reloj) {</span>
+<span class="fc" id="L73">        this.reporteRepository = reporteRepository;</span>
+<span class="fc" id="L74">        this.localRepository = localRepository;</span>
+<span class="fc" id="L75">        this.usuarioRepository = usuarioRepository;</span>
+<span class="fc" id="L76">        this.geocercaService = geocercaService;</span>
+<span class="fc" id="L77">        this.horarioService = horarioService;</span>
+<span class="fc" id="L78">        this.consensoService = consensoService;</span>
+<span class="fc" id="L79">        this.reputacionService = reputacionService;</span>
+<span class="fc" id="L80">        this.alertaService = alertaService;</span>
+<span class="fc" id="L81">        this.transactionManager = transactionManager;</span>
+<span class="fc" id="L82">        this.eventBus = eventBus;</span>
+<span class="fc" id="L83">        this.reloj = reloj;</span>
+<span class="fc" id="L84">        this.intervaloMin = config.entero(&quot;reporte.intervaloMin&quot;);</span>
+<span class="fc" id="L85">        this.tMaxMin = config.entero(&quot;consenso.tMaxMin&quot;);</span>
+<span class="fc" id="L86">        this.corroboracionMin = config.entero(&quot;consenso.corroboracionMin&quot;);</span>
+<span class="fc" id="L87">        this.corroboracionUsuarios = config.entero(&quot;consenso.corroboracionUsuarios&quot;);</span>
+<span class="fc" id="L88">    }</span>
+
+    public void setModoPrueba(BooleanSupplier modoPrueba) {
+<span class="nc bnc" id="L91" title="All 2 branches missed.">        this.modoPrueba = modoPrueba != null ? modoPrueba : () -&gt; false;</span>
+<span class="nc" id="L92">    }</span>
+
+    public Reporte emitir(Usuario usuario, long localId, Coordenada posicion, double precisionMetros, DatosReporte datos) {
+<span class="fc" id="L95">        return emitir(usuario, localId, posicion, precisionMetros, datos, null, null);</span>
+    }
+
+    public Reporte emitir(Usuario usuario, long localId, Coordenada posicion, double precisionMetros,
+                          DatosReporte datos, Long simulacionId, Boolean esMalicioso) {
+        // 1. RN-01.6: validar rol y cuenta activa
+<span class="fc" id="L101">        ValidadorAcceso.verificarPermisoParticipacion(usuario, &quot;emitir reportes&quot;);</span>
+
+        // 2. Validar rangos y al menos un dato (CL-01, CL-02, E-06)
+<span class="fc" id="L104">        validarDatos(datos);</span>
+
+<span class="fc" id="L106">        Instant ahora = reloj.instant();</span>
+<span class="fc" id="L107">        ZonedDateTime ahoraZoned = ZonedDateTime.ofInstant(ahora, reloj.getZone());</span>
+
+        // 3. Buscar local activo (CL-13)
+<span class="fc" id="L110">        Local local = localRepository.buscarPorId(localId)</span>
+<span class="fc" id="L111">                .filter(Local::isActivo)</span>
+<span class="pc" id="L112">                .orElseThrow(() -&gt; new DatoInvalidoException(&quot;El local seleccionado no está disponible&quot;));</span>
+
+<span class="fc" id="L114">        boolean enPrueba = modoPrueba.getAsBoolean();</span>
+
+        // 4. RN-01.3: el local debe estar abierto según su horario (omitido en modo prueba)
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">        if (!enPrueba &amp;&amp; !horarioService.estaAbierto(local, ahoraZoned)) {</span>
+<span class="fc" id="L118">            throw new LocalCerradoException(&quot;El local '&quot; + local.getNombre() + &quot;' está cerrado en este momento&quot;);</span>
+        }
+
+        // 5. RN-01.1 y RN-01.2: geocerca y precisión (descarta la coordenada, conserva distancia)
+<span class="fc" id="L122">        double distanciaM = geocercaService.validarPresencia(posicion, precisionMetros, local);</span>
+
+        // 6. RN-01.4: intervalo mínimo de 15 min sobre el mismo local (omitido en modo prueba)
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">        if (!enPrueba) {</span>
+<span class="fc" id="L126">            Optional&lt;Reporte&gt; ultimoMismoLocal = reporteRepository.ultimoDeUsuarioEnLocal(usuario.getId(), localId);</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">            if (ultimoMismoLocal.isPresent()) {</span>
+<span class="fc" id="L128">                long segundosTranscurridos = Duration.between(ultimoMismoLocal.get().getInstante(), ahora).toSeconds();</span>
+<span class="fc" id="L129">                long minSegundos = intervaloMin * 60L;</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">                if (segundosTranscurridos &lt; minSegundos) {</span>
+<span class="fc" id="L131">                    long faltanMin = Math.max(1, (minSegundos - segundosTranscurridos + 59) / 60);</span>
+<span class="fc" id="L132">                    throw new IntervaloMinimoException(</span>
+                            &quot;Ya reportaste sobre este local hace poco. Espera &quot; + faltanMin + &quot; min para repetir.&quot;);
+                }
+            }
+
+            // 7. RN-01.5: desplazamiento imposible respecto al último reporte en otro local
+<span class="fc" id="L138">            Optional&lt;Reporte&gt; ultimoGeneral = reporteRepository.ultimoDeUsuario(usuario.getId());</span>
+<span class="pc bpc" id="L139" title="3 of 4 branches missed.">            if (ultimoGeneral.isPresent() &amp;&amp; !ultimoGeneral.get().getLocalId().equals(localId)) {</span>
+<span class="nc" id="L140">                Reporte previo = ultimoGeneral.get();</span>
+<span class="nc" id="L141">                Local localAnterior = localRepository.buscarPorId(previo.getLocalId()).orElse(null);</span>
+<span class="nc" id="L142">                geocercaService.validarDesplazamiento(local, localAnterior, previo.getInstante(), ahora);</span>
+            }
+        }
+
+        // 8. Noche operativa (CL-27: los reportes de noches anteriores no cuentan)
+<span class="fc" id="L147">        LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);</span>
+<span class="fc" id="L148">        Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);</span>
+
+<span class="fc" id="L150">        ResultadoEmision resultado = transactionManager.enTransaccion(() -&gt; {</span>
+<span class="fc" id="L151">            List&lt;Reporte&gt; recientes = reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);</span>
+<span class="fc" id="L152">            Map&lt;Long, Reputacion&gt; reputaciones = cargarReputaciones(recientes);</span>
+
+<span class="fc" id="L154">            Reporte candidato = new Reporte(</span>
+                    null,
+<span class="fc" id="L156">                    usuario.getId(),</span>
+<span class="fc" id="L157">                    localId,</span>
+                    ahora,
+                    nocheOperativa,
+<span class="fc" id="L160">                    datos.nivelAforo(),</span>
+<span class="fc" id="L161">                    datos.colaMin(),</span>
+<span class="fc" id="L162">                    datos.precioEntrada(),</span>
+<span class="fc" id="L163">                    datos.precioCopa(),</span>
+                    distanciaM,
+                    EstadoReporte.VALIDO,
+                    simulacionId,
+                    esMalicioso
+            );
+
+            // 9. RN-03: determinar si es SOSPECHOSO o VALIDO
+<span class="fc" id="L171">            boolean anomalo = consensoService.esAnomalo(</span>
+<span class="fc" id="L172">                    candidato, recientes, reputaciones, usuario.getReputacion(), ahora);</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            candidato.cambiarEstado(anomalo ? EstadoReporte.SOSPECHOSO : EstadoReporte.VALIDO);</span>
+
+<span class="fc" id="L175">            Reporte guardado = reporteRepository.guardar(candidato);</span>
+<span class="fc" id="L176">            boolean huboCorroboracion = corroborarSospechosos(ahora, recientes, guardado);</span>
+<span class="fc" id="L177">            return new ResultadoEmision(guardado, huboCorroboracion);</span>
+        });
+
+        // FA-02: si es VALIDO o se corroboró un sospechoso, recalculamos estado, evaluamos alertas y avisamos al mapa
+<span class="pc bpc" id="L181" title="1 of 4 branches missed.">        if (resultado.guardado().getEstado() == EstadoReporte.VALIDO || resultado.huboCorroboracion()) {</span>
+<span class="fc" id="L182">            recalcularYEvaluarAlertas(localId);</span>
+        }
+<span class="fc" id="L184">        return resultado.guardado();</span>
+    }
+
+    public EstadoLocal recalcularYEvaluarAlertas(long localId) {
+<span class="fc" id="L188">        Instant ahora = reloj.instant();</span>
+<span class="fc" id="L189">        LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);</span>
+<span class="fc" id="L190">        Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);</span>
+<span class="fc" id="L191">        List&lt;Reporte&gt; recientes = reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);</span>
+<span class="fc" id="L192">        Map&lt;Long, Reputacion&gt; reputaciones = cargarReputaciones(recientes);</span>
+<span class="fc" id="L193">        EstadoLocal estado = consensoService.calcular(recientes, reputaciones, ahora);</span>
+
+<span class="fc" id="L195">        localRepository.buscarPorId(localId)</span>
+<span class="fc" id="L196">                .ifPresent(local -&gt; alertaService.evaluar(local, estado, recientes));</span>
+<span class="fc" id="L197">        eventBus.publicar(new EstadoLocalCambiado(localId, estado));</span>
+<span class="fc" id="L198">        return estado;</span>
+    }
+
+    /**
+     * RN-03.3: revisa los SOSPECHOSO de los últimos 20 min del local; si al menos 2 usuarios
+     * distintos los corroboran con reportes dentro de δ, pasan a CONSENSUADO en la misma transacción.
+     */
+    private boolean corroborarSospechosos(Instant ahora, List&lt;Reporte&gt; recientes, Reporte nuevo) {
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        if (nuevo.getEstado() != EstadoReporte.VALIDO) {</span>
+<span class="fc" id="L207">            return false;</span>
+        }
+<span class="fc" id="L209">        Instant limiteVentana = ahora.minus(corroboracionMin, ChronoUnit.MINUTES);</span>
+<span class="fc" id="L210">        boolean algunoCorroborado = false;</span>
+
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        for (Reporte sospechoso : recientes) {</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">            if (sospechoso.getEstado() != EstadoReporte.SOSPECHOSO) {</span>
+<span class="fc" id="L214">                continue;</span>
+            }
+<span class="nc bnc" id="L216" title="All 2 branches missed.">            if (sospechoso.getInstante().isBefore(limiteVentana)) {</span>
+<span class="nc" id="L217">                continue;</span>
+            }
+<span class="nc bnc" id="L219" title="All 2 branches missed.">            if (!consensoService.dentroDeTolerancia(sospechoso, nuevo)) {</span>
+<span class="nc" id="L220">                continue;</span>
+            }
+
+<span class="nc" id="L223">            Set&lt;Long&gt; corroboradores = new HashSet&lt;&gt;();</span>
+<span class="nc bnc" id="L224" title="All 2 branches missed.">            if (!nuevo.getUsuarioId().equals(sospechoso.getUsuarioId())) {</span>
+<span class="nc" id="L225">                corroboradores.add(nuevo.getUsuarioId());</span>
+            }
+<span class="nc bnc" id="L227" title="All 2 branches missed.">            for (Reporte otro : recientes) {</span>
+<span class="nc bnc" id="L228" title="All 2 branches missed.">                if (otro.getId().equals(sospechoso.getId())</span>
+<span class="nc bnc" id="L229" title="All 2 branches missed.">                        || otro.getEstado() == EstadoReporte.DESCARTADO</span>
+<span class="nc bnc" id="L230" title="All 2 branches missed.">                        || otro.getUsuarioId().equals(sospechoso.getUsuarioId())) {</span>
+<span class="nc" id="L231">                    continue;</span>
+                }
+<span class="nc" id="L233">                Instant finVentanaSospechoso = sospechoso.getInstante().plus(corroboracionMin, ChronoUnit.MINUTES);</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">                if (!otro.getInstante().isBefore(sospechoso.getInstante())</span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">                        &amp;&amp; !otro.getInstante().isAfter(finVentanaSospechoso)</span>
+<span class="nc bnc" id="L236" title="All 2 branches missed.">                        &amp;&amp; consensoService.dentroDeTolerancia(sospechoso, otro)) {</span>
+<span class="nc" id="L237">                    corroboradores.add(otro.getUsuarioId());</span>
+                }
+<span class="nc" id="L239">            }</span>
+
+<span class="nc bnc" id="L241" title="All 2 branches missed.">            if (corroboradores.size() &gt;= corroboracionUsuarios) {</span>
+<span class="nc" id="L242">                Optional&lt;Reporte&gt; bloqueadoOpt = reporteRepository.bloquearParaResolver(sospechoso.getId());</span>
+<span class="nc bnc" id="L243" title="All 4 branches missed.">                if (bloqueadoOpt.isPresent() &amp;&amp; bloqueadoOpt.get().getEstado() == EstadoReporte.SOSPECHOSO) {</span>
+<span class="nc" id="L244">                    Reporte bloqueado = bloqueadoOpt.get();</span>
+<span class="nc" id="L245">                    bloqueado.cambiarEstado(EstadoReporte.CONSENSUADO);</span>
+<span class="nc" id="L246">                    reporteRepository.actualizarEstado(bloqueado.getId(), EstadoReporte.CONSENSUADO);</span>
+<span class="nc" id="L247">                    reputacionService.alResolver(bloqueado);</span>
+<span class="nc" id="L248">                    algunoCorroborado = true;</span>
+                }
+            }
+<span class="nc" id="L251">        }</span>
+<span class="fc" id="L252">        return algunoCorroborado;</span>
+    }
+
+<span class="fc" id="L255">    private record ResultadoEmision(Reporte guardado, boolean huboCorroboracion) {</span>
+    }
+
+    public EstadoLocal calcularEstadoActual(long localId) {
+<span class="fc" id="L259">        Instant ahora = reloj.instant();</span>
+<span class="fc" id="L260">        LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);</span>
+<span class="fc" id="L261">        Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);</span>
+<span class="fc" id="L262">        List&lt;Reporte&gt; recientes = reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);</span>
+<span class="fc" id="L263">        Map&lt;Long, Reputacion&gt; reputaciones = cargarReputaciones(recientes);</span>
+<span class="fc" id="L264">        return consensoService.calcular(recientes, reputaciones, ahora);</span>
+    }
+
+    public List&lt;Reporte&gt; recientesDeLocalEnNoche(long localId) {
+<span class="nc" id="L268">        Instant ahora = reloj.instant();</span>
+<span class="nc" id="L269">        LocalDate nocheOperativa = horarioService.nocheOperativa(ahora);</span>
+<span class="nc" id="L270">        Instant desde = ahora.minus(tMaxMin, ChronoUnit.MINUTES);</span>
+<span class="nc" id="L271">        return reporteRepository.recientesDeLocalEnNoche(localId, nocheOperativa, desde);</span>
+    }
+
+    public List&lt;Reporte&gt; listarDeUsuario(long usuarioId) {
+<span class="nc" id="L275">        return reporteRepository.listarPorUsuario(usuarioId);</span>
+    }
+
+    private Map&lt;Long, Reputacion&gt; cargarReputaciones(List&lt;Reporte&gt; reportes) {
+<span class="pc bpc" id="L279" title="1 of 4 branches missed.">        if (reportes == null || reportes.isEmpty()) {</span>
+<span class="fc" id="L280">            return Map.of();</span>
+        }
+<span class="fc" id="L282">        Set&lt;Long&gt; ids = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        for (Reporte r : reportes) {</span>
+<span class="pc bpc" id="L284" title="1 of 2 branches missed.">            if (r.getUsuarioId() != null) {</span>
+<span class="fc" id="L285">                ids.add(r.getUsuarioId());</span>
+            }
+<span class="fc" id="L287">        }</span>
+<span class="pc bpc" id="L288" title="1 of 2 branches missed.">        if (ids.isEmpty()) {</span>
+<span class="nc" id="L289">            return Map.of();</span>
+        }
+<span class="fc" id="L291">        return usuarioRepository.reputacionesPorIds(ids);</span>
+    }
+
+    private void validarDatos(DatosReporte datos) {
+<span class="fc bfc" id="L295" title="All 4 branches covered.">        if (datos == null || !datos.tieneAlgunDato()) {</span>
+<span class="fc" id="L296">            throw new DatoInvalidoException(&quot;Indica al menos un dato para enviar el reporte&quot;);</span>
+        }
+<span class="pc bpc" id="L298" title="1 of 6 branches missed.">        if (datos.nivelAforo() != null &amp;&amp; (datos.nivelAforo() &lt; 1 || datos.nivelAforo() &gt; 5)) {</span>
+<span class="fc" id="L299">            throw new DatoInvalidoException(&quot;El nivel de aforo debe estar entre 1 y 5&quot;);</span>
+        }
+<span class="pc bpc" id="L301" title="1 of 6 branches missed.">        if (datos.colaMin() != null &amp;&amp; (datos.colaMin() &lt; 0 || datos.colaMin() &gt; COLA_MAX_MIN)) {</span>
+<span class="fc" id="L302">            throw new DatoInvalidoException(&quot;El tiempo de cola debe estar entre 0 y &quot; + COLA_MAX_MIN + &quot; minutos&quot;);</span>
+        }
+<span class="fc" id="L304">        validarPrecio(datos.precioEntrada(), &quot;precio de entrada&quot;);</span>
+<span class="fc" id="L305">        validarPrecio(datos.precioCopa(), &quot;precio de la copa&quot;);</span>
+<span class="fc" id="L306">    }</span>
+
+    private void validarPrecio(BigDecimal precio, String campo) {
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        if (precio == null) {</span>
+<span class="fc" id="L310">            return;</span>
+        }
+<span class="fc bfc" id="L312" title="All 4 branches covered.">        if (precio.compareTo(BigDecimal.ZERO) &lt; 0 || precio.compareTo(PRECIO_MAX) &gt; 0) {</span>
+<span class="fc" id="L313">            throw new DatoInvalidoException(&quot;El &quot; + campo + &quot; debe estar entre 0 y 100 €&quot;);</span>
+        }
+<span class="fc" id="L315">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

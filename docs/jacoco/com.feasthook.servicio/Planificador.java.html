@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Planificador.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">FeastHook</a> &gt; <a href="index.source.html" class="el_package">com.feasthook.servicio</a> &gt; <span class="el_source">Planificador.java</span></div><h1>Planificador.java</h1><pre class="source lang-java linenums">package com.feasthook.servicio;
+
+import com.feasthook.config.Configuracion;
+import com.feasthook.modelo.EstadoLocal;
+import com.feasthook.modelo.EstadoReporte;
+import com.feasthook.modelo.Local;
+import com.feasthook.modelo.Reporte;
+import com.feasthook.modelo.Voto;
+import com.feasthook.persistencia.ReporteRepository;
+import com.feasthook.persistencia.VotoRepository;
+import com.feasthook.persistencia.jdbc.TransactionManager;
+import com.feasthook.util.EstadoLocalCambiado;
+import com.feasthook.util.EventBus;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Reloj periódico del sistema (CU-13): cada planificador.segundos recalcula el estado
+ * de los locales abiertos (aplicando el decaimiento temporal) y resuelve los reportes caducados.
+ */
+public class Planificador {
+
+    private final ReporteRepository reporteRepository;
+    private final VotoRepository votoRepository;
+    private final LocalService localService;
+    private final ReporteService reporteService;
+    private final ReputacionService reputacionService;
+    private final TransactionManager transactionManager;
+    private final EventBus eventBus;
+    private final Clock reloj;
+    private final int intervaloSegundos;
+    private final int tMaxMin;
+
+    private ScheduledExecutorService executor;
+
+    public Planificador(ReporteRepository reporteRepository,
+                        VotoRepository votoRepository,
+                        LocalService localService,
+                        ReporteService reporteService,
+                        ReputacionService reputacionService,
+                        TransactionManager transactionManager,
+                        EventBus eventBus,
+                        Configuracion config,
+<span class="nc" id="L52">                        Clock reloj) {</span>
+<span class="nc" id="L53">        this.reporteRepository = reporteRepository;</span>
+<span class="nc" id="L54">        this.votoRepository = votoRepository;</span>
+<span class="nc" id="L55">        this.localService = localService;</span>
+<span class="nc" id="L56">        this.reporteService = reporteService;</span>
+<span class="nc" id="L57">        this.reputacionService = reputacionService;</span>
+<span class="nc" id="L58">        this.transactionManager = transactionManager;</span>
+<span class="nc" id="L59">        this.eventBus = eventBus;</span>
+<span class="nc" id="L60">        this.reloj = reloj;</span>
+<span class="nc" id="L61">        this.intervaloSegundos = config.entero(&quot;planificador.segundos&quot;);</span>
+<span class="nc" id="L62">        this.tMaxMin = config.entero(&quot;consenso.tMaxMin&quot;);</span>
+<span class="nc" id="L63">    }</span>
+
+    public synchronized void iniciar() {
+<span class="nc bnc" id="L66" title="All 4 branches missed.">        if (executor != null &amp;&amp; !executor.isShutdown()) {</span>
+<span class="nc" id="L67">            return;</span>
+        }
+<span class="nc" id="L69">        executor = Executors.newSingleThreadScheduledExecutor(r -&gt; {</span>
+<span class="nc" id="L70">            Thread hilo = new Thread(r, &quot;feasthook-planificador&quot;);</span>
+<span class="nc" id="L71">            hilo.setDaemon(true);</span>
+<span class="nc" id="L72">            return hilo;</span>
+        });
+<span class="nc" id="L74">        executor.scheduleAtFixedRate(</span>
+                this::ejecutarCicloSeguro,
+                intervaloSegundos,
+                intervaloSegundos,
+                TimeUnit.SECONDS
+        );
+<span class="nc" id="L80">    }</span>
+
+    public synchronized void detener() {
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        if (executor != null) {</span>
+<span class="nc" id="L84">            executor.shutdownNow();</span>
+<span class="nc" id="L85">            executor = null;</span>
+        }
+<span class="nc" id="L87">    }</span>
+
+    private void ejecutarCicloSeguro() {
+        try {
+<span class="nc" id="L91">            ejecutarCiclo();</span>
+<span class="nc" id="L92">        } catch (Exception e) {</span>
+<span class="nc" id="L93">            System.err.println(&quot;Error en el ciclo del planificador: &quot; + e.getMessage());</span>
+<span class="nc" id="L94">        }</span>
+<span class="nc" id="L95">    }</span>
+
+    public void ejecutarCiclo() {
+<span class="nc" id="L98">        Instant ahora = reloj.instant();</span>
+<span class="nc" id="L99">        Instant corte = ahora.minus(tMaxMin, ChronoUnit.MINUTES);</span>
+
+<span class="nc" id="L101">        resolverSospechososCaducados(corte);</span>
+<span class="nc" id="L102">        resolverValidosCaducados(corte);</span>
+<span class="nc" id="L103">        recalcularLocalesAbiertos(ahora);</span>
+<span class="nc" id="L104">    }</span>
+
+    // RN-03.3: un SOSPECHOSO sin corroborar al alcanzar t_max pasa a DESCARTADO
+    private void resolverSospechososCaducados(Instant corte) {
+<span class="nc" id="L108">        List&lt;Reporte&gt; caducados = reporteRepository.listarPorEstadoYAntesDe(EstadoReporte.SOSPECHOSO, corte);</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        for (Reporte r : caducados) {</span>
+<span class="nc" id="L110">            transactionManager.enTransaccion(() -&gt; {</span>
+<span class="nc" id="L111">                Optional&lt;Reporte&gt; bloqueadoOpt = reporteRepository.bloquearParaResolver(r.getId());</span>
+<span class="nc bnc" id="L112" title="All 4 branches missed.">                if (bloqueadoOpt.isPresent() &amp;&amp; bloqueadoOpt.get().getEstado() == EstadoReporte.SOSPECHOSO) {</span>
+<span class="nc" id="L113">                    Reporte bloqueado = bloqueadoOpt.get();</span>
+<span class="nc" id="L114">                    bloqueado.cambiarEstado(EstadoReporte.DESCARTADO);</span>
+<span class="nc" id="L115">                    reporteRepository.actualizarEstado(bloqueado.getId(), EstadoReporte.DESCARTADO);</span>
+<span class="nc" id="L116">                    reputacionService.alResolver(bloqueado);</span>
+                }
+<span class="nc" id="L118">            });</span>
+<span class="nc" id="L119">        }</span>
+<span class="nc" id="L120">    }</span>
+
+    // CU-13: un VALIDO caducado con saldo de votos &gt;= 0 pasa a CONSENSUADO (si no, DESCARTADO)
+    private void resolverValidosCaducados(Instant corte) {
+<span class="nc" id="L124">        List&lt;Reporte&gt; caducados = reporteRepository.listarPorEstadoYAntesDe(EstadoReporte.VALIDO, corte);</span>
+<span class="nc bnc" id="L125" title="All 2 branches missed.">        for (Reporte r : caducados) {</span>
+<span class="nc" id="L126">            transactionManager.enTransaccion(() -&gt; {</span>
+<span class="nc" id="L127">                Optional&lt;Reporte&gt; bloqueadoOpt = reporteRepository.bloquearParaResolver(r.getId());</span>
+<span class="nc bnc" id="L128" title="All 4 branches missed.">                if (bloqueadoOpt.isPresent() &amp;&amp; bloqueadoOpt.get().getEstado() == EstadoReporte.VALIDO) {</span>
+<span class="nc" id="L129">                    Reporte bloqueado = bloqueadoOpt.get();</span>
+<span class="nc" id="L130">                    double saldo = calcularSaldo(bloqueado.getId());</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">                    EstadoReporte nuevo = saldo &gt;= 0.0 ? EstadoReporte.CONSENSUADO : EstadoReporte.DESCARTADO;</span>
+<span class="nc" id="L132">                    bloqueado.cambiarEstado(nuevo);</span>
+<span class="nc" id="L133">                    reporteRepository.actualizarEstado(bloqueado.getId(), nuevo);</span>
+<span class="nc" id="L134">                    reputacionService.alResolver(bloqueado);</span>
+                }
+<span class="nc" id="L136">            });</span>
+<span class="nc" id="L137">        }</span>
+<span class="nc" id="L138">    }</span>
+
+    private double calcularSaldo(long reporteId) {
+<span class="nc" id="L141">        double saldo = 0.0;</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        for (Voto v : votoRepository.votosDelReporte(reporteId)) {</span>
+<span class="nc" id="L143">            double p = v.getPeso().doubleValue();</span>
+<span class="nc bnc" id="L144" title="All 2 branches missed.">            saldo += v.isConfirma() ? p : -p;</span>
+<span class="nc" id="L145">        }</span>
+<span class="nc" id="L146">        return saldo;</span>
+    }
+
+    private void recalcularLocalesAbiertos(Instant ahora) {
+<span class="nc" id="L150">        ZonedDateTime ahoraZoned = ZonedDateTime.ofInstant(ahora, reloj.getZone());</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">        for (Local local : localService.listarActivos()) {</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">            if (localService.estaAbierto(local, ahoraZoned)) {</span>
+<span class="nc" id="L153">                reporteService.recalcularYEvaluarAlertas(local.getId());</span>
+            }
+<span class="nc" id="L155">        }</span>
+<span class="nc" id="L156">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

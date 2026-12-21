@@ -151,3 +151,38 @@ FeastHook/
 - [Evidencias de Refactorización (Fase 7)](docs/implementacion/refactorizaciones.md)
 - [Evidencias de Optimización y mediciones (Fase 8)](docs/implementacion/optimizaciones.md)
 - [Registro de uso de IA en la implementación](docs/ia/registro-ia-implementacion.md)
+
+---
+
+## Pruebas y Calidad (Proyecto Integral III)
+
+### Requisitos previos
+- **JDK 21+** (el proyecto compila con `--release 21`; para `mvn javafx:run` se requiere JDK 21 por `jdk.jsobject`).
+- **Maven 3.9+** (en local también puede usarse el Maven incluido en IntelliJ).
+- Para las pruebas automatizadas **no se requiere Docker ni MySQL**, ya que la prueba de integración utiliza una base de datos **H2 en memoria**.
+
+### Comandos de pruebas, cobertura y análisis estático
+
+```powershell
+# Ejecutar toda la suite (unitarias JUnit 5, Mockito e integración H2) y generar JaCoCo
+mvn test
+
+# Ejecutar solo una clase de prueba concreta
+mvn test -Dtest=ConsensoServiceTest
+mvn test -Dtest=FlujoCompletoIntegrationTest
+
+# Abrir el informe de cobertura JaCoCo en el navegador
+start target\site\jacoco\index.html
+
+# Ejecutar análisis estático con Checkstyle (google_checks.xml)
+mvn checkstyle:check
+```
+
+### Informes de calidad y seguridad
+
+- [Estrategia y casos de prueba (Bloque 1)](docs/01_estrategia_pruebas.md)
+- [Informe de cobertura JaCoCo (Bloque 2C)](docs/03_informe_cobertura.md) · [Instantánea HTML](docs/jacoco/index.html)
+- [Informe de calidad, depuración y análisis estático (Bloque 3)](docs/04_informe_calidad_y_depuracion.md)
+- [Informe de auditoría básica de seguridad (Bloque 4)](docs/05_informe_auditoria_seguridad.md)
+- [Registro de uso de IA (Proyecto III)](docs/06_registro_uso_ia.md)
+- [Documento consolidado de entrega para Classroom](docs/ENTREGA_PROYECTO_III_FeastHook_Pablo_Miranda.md)

@@ -1,0 +1,12 @@
+# Credenciales y configuración local
+.env
+config.local.properties
+
+# Compilación y reportes temporales
+target/
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/

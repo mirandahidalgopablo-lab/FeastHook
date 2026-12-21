@@ -86,6 +86,11 @@ public class TramoPrecioService {
 
     public void eliminar(Usuario promotor, long localId, long tramoId) {
         verificarPromotorDelLocal(promotor, localId);
+        boolean perteneceAlLocal = tramoPrecioRepository.listarPorLocal(localId).stream()
+                .anyMatch(t -> t.getId() != null && t.getId().equals(tramoId));
+        if (!perteneceAlLocal) {
+            throw new OperacionNoPermitidaException("El tramo indicado no pertenece a este local");
+        }
         tramoPrecioRepository.eliminar(tramoId);
     }
 

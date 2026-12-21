@@ -97,6 +97,24 @@ class ServiciosAdicionalesTest {
     }
 
     @Test
+    void tramoPrecioServiceImpideEliminarTramoDeOtroLocal() {
+        TramoPrecioService service = new TramoPrecioService(localRepository, horarioRepository, tramoRepository);
+        Usuario promotor = new Usuario(2L, "prom", "p@feasthook.es", "h", Rol.PROMOTOR,
+                Reputacion.inicial(), EstadoCuenta.ACTIVA, null, false, null, Instant.now());
+        Local local = new Local(1L, "Sala", TipoLocal.DISCOTECA,
+                new Coordenada(37.3992, -5.9936), "Alameda", 300, true, 2L);
+        TramoPrecio propio = new TramoPrecio(10L, 1L, DayOfWeek.FRIDAY,
+                LocalTime.of(23, 0), LocalTime.of(2, 0), new BigDecimal("10.00"), 1);
+
+        when(localRepository.buscarPorId(1L)).thenReturn(Optional.of(local));
+        when(tramoRepository.listarPorLocal(1L)).thenReturn(List.of(propio));
+
+        assertThrows(OperacionNoPermitidaException.class, () -> service.eliminar(promotor, 1L, 999L));
+        service.eliminar(promotor, 1L, 10L);
+        verify(tramoRepository).eliminar(10L);
+    }
+
+    @Test
     void alertaServiceAbreDiscrepanciaDePrecioCuandoTresAutoresSuperanDiezPorCiento() {
         Instant ahora = Instant.parse("2026-11-28T01:00:00Z");
         AlertaService service = new AlertaService(

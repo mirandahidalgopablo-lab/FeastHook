@@ -131,6 +131,40 @@ class ServiciosAdicionalesTest {
         verify(notificacionRepository).guardar(any());
     }
 
+    @Test
+    void alertaServiceDetectaDiscrepanciaExactaDelDiezPorCientoConPrecioCatorceEuros() {
+        Instant ahora = Instant.parse("2026-11-28T01:00:00Z");
+        AlertaService service = new AlertaService(
+                alertaRepository, notificacionRepository, favoritoRepository, localRepository,
+                localService, transactionManager, new Configuracion(), Clock.fixed(ahora, ZoneOffset.UTC));
+        Local local = new Local(4L, "Club Amor de Dios", TipoLocal.DISCOTECA,
+                new Coordenada(37.3974, -5.9921), "C/ Amor de Dios, 25", 320, true, null);
+        TramoPrecio oficial = new TramoPrecio(1L, 4L, DayOfWeek.FRIDAY,
+                LocalTime.of(1, 30), LocalTime.of(6, 0), new BigDecimal("14.00"), 1);
+
+        doAnswer(inv -> { ((Runnable) inv.getArgument(0)).run(); return null; })
+                .when(transactionManager).enTransaccion(any(Runnable.class));
+        when(localRepository.bloquearPorId(4L)).thenReturn(Optional.of(local));
+        when(localService.tramoVigente(any(Long.class), any())).thenReturn(Optional.of(oficial));
+        when(alertaRepository.buscarActiva(4L, TipoAlerta.DISCREPANCIA_PRECIO)).thenReturn(Optional.empty());
+        when(alertaRepository.guardar(any(Alerta.class))).thenAnswer(inv -> {
+            Alerta a = inv.getArgument(0);
+            a.setId(6L);
+            return a;
+        });
+
+        // 14.00 * 1.10 = 15.40 exactos (en IEEE 754 double resulta 15.400000000000002)
+        List<Reporte> reportes = List.of(
+                reportePrecio(1L, ahora.minusSeconds(300), "15.40"),
+                reportePrecio(2L, ahora.minusSeconds(200), "15.40"),
+                reportePrecio(3L, ahora.minusSeconds(100), "15.40")
+        );
+
+        service.evaluar(local, EstadoLocal.sinDatos(0, 0), reportes);
+
+        verify(alertaRepository).guardar(any(Alerta.class));
+    }
+
     private Reporte reportePrecio(long usuarioId, Instant instante, String entrada) {
         return new Reporte(null, usuarioId, 1L, instante, LocalDate.of(2026, 11, 27),
                 3, 10, new BigDecimal(entrada), null, 10.0, EstadoReporte.VALIDO, null, null);

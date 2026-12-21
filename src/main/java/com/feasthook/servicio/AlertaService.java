@@ -38,10 +38,10 @@ public class AlertaService {
     private final TransactionManager transactionManager;
     private final Clock reloj;
 
-    private final double precioFactor;
+    private final BigDecimal precioFactor;
     private final int precioVentanaMin;
     private final int precioMinReportes;
-    private final double precioDiferenciaMax;
+    private final BigDecimal precioDiferenciaMax;
     private final double vacioFiabilidad;
 
     public AlertaService(AlertaRepository alertaRepository,
@@ -59,10 +59,10 @@ public class AlertaService {
         this.localService = localService;
         this.transactionManager = transactionManager;
         this.reloj = reloj;
-        this.precioFactor = config.decimal("alerta.precioFactor");
+        this.precioFactor = new BigDecimal(config.texto("alerta.precioFactor"));
         this.precioVentanaMin = config.entero("alerta.precioVentanaMin");
         this.precioMinReportes = config.entero("alerta.precioMinReportes");
-        this.precioDiferenciaMax = config.decimal("alerta.precioDiferenciaMax");
+        this.precioDiferenciaMax = new BigDecimal(config.texto("alerta.precioDiferenciaMax"));
         this.vacioFiabilidad = config.decimal("alerta.vacioFiabilidad");
     }
 
@@ -109,18 +109,19 @@ public class AlertaService {
             return;
         }
 
-        double precioOficial = tramoOpt.get().getPrecioEntrada().doubleValue();
+        BigDecimal precioOficial = tramoOpt.get().getPrecioEntrada();
+        BigDecimal umbralMinimo = precioOficial.multiply(precioFactor);
         Instant desde = ahora.minus(precioVentanaMin, ChronoUnit.MINUTES);
 
-        Map<Long, Double> preciosPorAutor = new HashMap<>();
+        Map<Long, BigDecimal> preciosPorAutor = new HashMap<>();
         for (Reporte r : reportes) {
             if (!r.cuentaParaConsenso() || r.getPrecioEntrada() == null || r.getInstante().isBefore(desde)) {
                 continue;
             }
-            double reportado = r.getPrecioEntrada().doubleValue();
-            boolean superaOficial = precioOficial == 0.0
-                    ? reportado > 0.0
-                    : reportado >= precioOficial * precioFactor;
+            BigDecimal reportado = r.getPrecioEntrada();
+            boolean superaOficial = precioOficial.compareTo(BigDecimal.ZERO) == 0
+                    ? reportado.compareTo(BigDecimal.ZERO) > 0
+                    : reportado.compareTo(umbralMinimo) >= 0;
             if (superaOficial) {
                 preciosPorAutor.putIfAbsent(r.getUsuarioId(), reportado);
             }
@@ -131,19 +132,19 @@ public class AlertaService {
             return;
         }
 
-        double min = Double.MAX_VALUE;
-        double max = Double.MIN_VALUE;
-        double suma = 0.0;
-        for (double p : preciosPorAutor.values()) {
-            min = Math.min(min, p);
-            max = Math.max(max, p);
-            suma += p;
+        BigDecimal min = null;
+        BigDecimal max = null;
+        BigDecimal suma = BigDecimal.ZERO;
+        for (BigDecimal p : preciosPorAutor.values()) {
+            min = min == null || p.compareTo(min) < 0 ? p : min;
+            max = max == null || p.compareTo(max) > 0 ? p : max;
+            suma = suma.add(p);
         }
 
-        if (max > 0.0 && (max - min) <= max * precioDiferenciaMax) {
-            double media = suma / preciosPorAutor.size();
-            String valor = String.format("Oficial %.2f € · Reportado ~%.2f €",
-                    BigDecimal.valueOf(precioOficial), media);
+        BigDecimal toleranciaDispersion = max.multiply(precioDiferenciaMax);
+        if (max.compareTo(BigDecimal.ZERO) > 0 && max.subtract(min).compareTo(toleranciaDispersion) <= 0) {
+            double media = suma.doubleValue() / preciosPorAutor.size();
+            String valor = String.format("Oficial %.2f € · Reportado ~%.2f €", precioOficial, media);
             abrirSiNoExiste(local.getId(), TipoAlerta.DISCREPANCIA_PRECIO, valor, ahora);
         } else {
             cerrarSiActiva(local.getId(), TipoAlerta.DISCREPANCIA_PRECIO, ahora);
